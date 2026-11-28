@@ -3089,7 +3089,7 @@ const A={
       onOk:async root=>{const ls=root.querySelector('#pn-t').value.split('\n').map(t=>t.trim()).filter(Boolean);if(!ls.length)return 'Escriba al menos un nivel.';
         const a=x.analisis;a.niveles=a.niveles||[];const ya=a.niveles.map(v=>v.nombre.toLowerCase());
         for(const t of ls){if(ya.indexOf(t.toLowerCase())>=0)return 'El nivel «'+t+'» ya existe o está repetido.';ya.push(t.toLowerCase());}
-        ls.forEach(t=>a.niveles.push({id:rid(),nombre:t}));return await pregSaveA(x);}});
+        ls.forEach(t=>a.niveles.push({id:rid(),nombre:t}));pyLog('proy',x.id,'Niveles agregados: '+ls.join(', '));return await pregSaveA(x);}});
   },
   pdocopen(){S.pregDocs=true;render();window.scrollTo(0,0);},
   pdocback(){S.pregDocs=false;render();window.scrollTo(0,0);},
@@ -3128,7 +3128,7 @@ const A={
   famedit(el){const f=(S.mat||[]).find(z=>z.id===el.dataset.id);if(f)famModal(f);},
   matdel(el){const m=(S.mat||[]).find(z=>z.id===el.dataset.id);if(!m)return;const esF=m.k==='fam',en=esF?[]:(S.mat||[]).filter(z=>z.k==='fam'&&(z.items||[]).some(i=>i.mid===m.id));
     modal({title:'Eliminar '+(esF?'familia':'material'),ok:'Eliminar',html:'<p style="margin:0">¿Eliminar <b>'+esc(m.nombre)+'</b>?'+(en.length?'<br><span class="muted">También se quitará de la familia: '+en.map(f=>esc(f.nombre)).join(', ')+'.</span>':'')+'<br><span class="muted">Los análisis que ya lo usan no cambian.</span></p>',
-      onOk:async()=>{try{if(matColl)await matColl.doc(m.id).delete();for(const f of en){f.items=f.items.filter(i=>i.mid!==m.id);await matSave(f);}}catch(e){return 'No se pudo eliminar: '+((e&&e.message)||e);}S.mat=(S.mat||[]).filter(z=>z.id!==m.id);render();return true;}});},
+      onOk:async()=>{try{if(matColl)await matColl.doc(m.id).delete();for(const f of en){f.items=f.items.filter(i=>i.mid!==m.id);await matSave(f);}}catch(e){return 'No se pudo eliminar: '+((e&&e.message)||e);}pyLog(esF?'fam':'mat',m.id,(esF?'Familia eliminada: ':'Material eliminado: ')+(m.codigo||'')+' · '+m.nombre);S.mat=(S.mat||[]).filter(z=>z.id!==m.id);render();return true;}});},
   matxlsx(){const f=document.getElementById('mat-file');if(f){f.value='';f.click();}},
   async matplantilla(){const X=window.XLSX;if(!X){toast('No se cargó el generador de Excel.');return;}
     const ws=X.utils.aoa_to_sheet([['Código','Nombre','Sección','Proveedor','Unidad','Costo unitario','Familia','Cantidad en la familia'],['AL-001','Perfil jamba 3" natural','Aluminio','Cuprum','ML',185.5,'Serie 3"',2],['AL-002','Perfil cabezal 3" natural','Aluminio','Cuprum','ML',190,'Serie 3"',1],['VD-010','Vidrio templado 6 mm claro','Vidrio','Vitro','m²',850,'','']]);ws['!cols']=[{wch:12},{wch:34},{wch:14},{wch:18},{wch:10},{wch:16},{wch:18},{wch:22}];
@@ -3166,11 +3166,11 @@ const A={
   cacant(el){
     const x=(S.preg||[]).find(y=>y.id===el.dataset.id);const v=x&&((x.analisis||{}).niveles||[]).find(z=>z.id===el.dataset.n);const k=v&&(v.cancels||[]).find(z=>z.id===el.dataset.c);if(!k)return;
     modal({title:'Cantidad · '+k.nombre,ok:'Guardar',html:'<div class="f"><label for="ca-q">Cantidad de piezas de este cancel en el nivel <b>'+esc(v.nombre)+'</b> <i>*</i></label><input id="ca-q" type="number" min="1" step="1" inputmode="numeric" value="'+esc(k.cant||1)+'"></div>',onOk:async root=>{
-      const q=Number(root.querySelector('#ca-q').value);if(!Number.isInteger(q)||q<1)return 'Escriba una cantidad entera mayor a cero.';k.cant=q;return await pregSaveA(x);}});
+      const q=Number(root.querySelector('#ca-q').value);if(!Number.isInteger(q)||q<1)return 'Escriba una cantidad entera mayor a cero.';const oq=k.cant||1;k.cant=q;if(oq!==q){pyLog('cancel',k.id,'Cantidad de piezas en «'+v.nombre+'»: '+oq+' → '+q,x.id);}return await pregSaveA(x);}});
   },
   cadel(el){
     const x=(S.preg||[]).find(y=>y.id===el.dataset.id);const v=x&&((x.analisis||{}).niveles||[]).find(z=>z.id===el.dataset.n);const k=v&&(v.cancels||[]).find(z=>z.id===el.dataset.c);if(!k)return;
-    modal({title:'Quitar cancel',ok:'Quitar',html:'<p style="margin:0">¿Quitar el cancel <b>'+esc(k.nombre)+'</b> del nivel <b>'+esc(v.nombre)+'</b>?</p>',onOk:async()=>{v.cancels=v.cancels.filter(z=>z.id!==k.id);return await pregSaveA(x);}});
+    modal({title:'Quitar cancel',ok:'Quitar',html:'<p style="margin:0">¿Quitar el cancel <b>'+esc(k.nombre)+'</b> del nivel <b>'+esc(v.nombre)+'</b>?</p>',onOk:async()=>{v.cancels=v.cancels.filter(z=>z.id!==k.id);pyLog('cancel',k.id,'Cancel quitado de «'+v.nombre+'»: '+k.nombre,x.id);pyLog('proy',x.id,'Cancel «'+k.nombre+'» quitado de '+v.nombre);return await pregSaveA(x);}});
   },
   pnivren(el){
     const x=(S.preg||[]).find(y=>y.id===el.dataset.id);if(!x||!x.analisis)return;const v=(x.analisis.niveles||[]).find(z=>z.id===el.dataset.n);if(!v)return;
@@ -3181,7 +3181,7 @@ const A={
   pnivdn(el){pregMover(el,-1);},
   pnivdel(el){
     const x=(S.preg||[]).find(y=>y.id===el.dataset.id);if(!x||!x.analisis)return;const v=(x.analisis.niveles||[]).find(z=>z.id===el.dataset.n);if(!v)return;
-    modal({title:'Quitar nivel',ok:'Quitar',html:'<p style="margin:0">¿Quitar el nivel <b>'+esc(v.nombre)+'</b>?</p>',onOk:async()=>{x.analisis.niveles=x.analisis.niveles.filter(z=>z.id!==v.id);return await pregSaveA(x);}});
+    modal({title:'Quitar nivel',ok:'Quitar',html:'<p style="margin:0">¿Quitar el nivel <b>'+esc(v.nombre)+'</b>?</p>',onOk:async()=>{x.analisis.niveles=x.analisis.niveles.filter(z=>z.id!==v.id);pyLog('proy',x.id,'Nivel quitado: '+v.nombre);return await pregSaveA(x);}});
   },
   pregback(){S.pregDocs=false;S.pregOpen=null;render();},
   pregup(el){
@@ -5210,7 +5210,7 @@ function pregDetail(x){
   const nf=PREG_DOCS.reduce((n,d)=>n+((x.docs&&x.docs[d[0]])||[]).length,0);
   if(x.analisis)h+='<div class="card" style="border-left:4px solid var(--info)"><b style="color:var(--info)">Análisis iniciado</b><div class="muted" style="margin-top:4px">'+esc(fstamp(x.analisis.t))+' · '+esc(x.analisis.nom||'')+'</div>'+((x.analisis.faltaban||[]).length?'<div style="margin-top:6px;font-size:13px">Se inició sin: '+esc(x.analisis.faltaban.join(', '))+'.</div>':'')+'</div>';
   if(x.analisis&&!docsV)h+='<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><b>Documentación del proyecto</b><div class="muted" style="font-size:13px">'+nf+' archivo'+(nf===1?'':'s')+(fl.length?' · falta información fundamental':'')+'</div></div><button class="btn" data-act="pdocopen" data-id="'+esc(x.id)+'">Ver documentación</button></div></div>';
-  if(x.analisis&&!docsV)h+=(CT_ON&&!CA_ON?ctProyecto(x):pregDash(x))+pregNiveles(x);
+  if(x.analisis&&!docsV)h+=(CT_ON&&!CA_ON?ctProyecto(x):pregDash(x))+pregNiveles(x)+pyCard('proy',x.id,'Proyecto '+(x.nombre||''));
   else if(nf&&(CA_ON||CT_ON))h+='<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><b>Información cargada</b><div class="muted" style="font-size:13px">'+nf+' archivo'+(nf===1?'':'s')+' en total. Cuando esté listo, inicie el análisis del proyecto.</div></div><button class="btn primary" data-act="pregana" data-id="'+esc(x.id)+'">Iniciar cotización</button></div></div>';
   if(x.analisis&&!docsV)return h;
   PREG_DOCS.forEach(d=>{
@@ -5321,9 +5321,9 @@ function ctTjHtml(x,v,k,ro){
 function ctVista(x,v,k){
   const t=ctTj(k),q=Number(k.cant)||1;
   const ids='data-id="'+esc(x.id)+'" data-n="'+esc(v.id)+'" data-c="'+esc(k.id)+'"';
-  return '<div class="row" style="margin-bottom:10px;justify-content:space-between;flex-wrap:wrap;gap:8px"><button class="btn" data-act="caanaback">← '+esc(v.nombre)+'</button><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-act="cacant" '+ids+'>Cantidad: '+q+' pza'+(q===1?'':'s')+'</button><button class="btn" data-act="caedit" '+ids+'>Editar diseño</button><button class="btn" data-act="tjxlsx" '+ids+'>⬇ Excel</button><button class="btn primary" data-act="tjbib" '+ids+'>Guardar en la Biblioteca</button></div></div>'+
+  return '<div class="row" style="margin-bottom:10px;justify-content:space-between;flex-wrap:wrap;gap:8px"><button class="btn" data-act="caanaback">← '+esc(v.nombre)+'</button><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-act="cacant" '+ids+'>Cantidad: '+q+' pza'+(q===1?'':'s')+'</button><button class="btn" data-act="caedit" '+ids+'>Editar diseño</button><button class="btn" data-act="tjxlsx" '+ids+'>⬇ Excel</button><button class="btn" data-act="tjpdf" '+ids+'>⬇ PDF</button><button class="btn primary" data-act="tjbib" '+ids+'>Guardar en la Biblioteca</button></div></div>'+
    '<div class="card"><div class="row" style="gap:16px;align-items:center;flex-wrap:wrap">'+(k.thumb?'<div style="width:130px;height:130px;flex:none;border:1px solid var(--line);border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden">'+k.thumb.replace(/<\?xml[^>]*>/,'').replace(/<svg /,'<svg style="max-width:100%;max-height:100%" ')+'</div>':'')+'<div><div class="muted mono" style="font-size:12px">'+esc(x.nombre)+' · '+esc(v.nombre)+'</div><b style="font-size:18px">Tarjeta de precios unitarios · '+esc(k.nombre)+'</b><div class="muted" style="font-size:13px;margin-top:4px">'+esc(k.w)+' × '+esc(k.h)+' mm</div><div style="margin-top:6px">'+ctMonto(t.total*q)+' <span class="muted" style="font-size:12px">('+money(t.total)+' por pieza)</span></div><div class="muted" style="font-size:12px;margin-top:2px">Los materiales y precios salen del catálogo compartido: un material se registra una sola vez para todos.</div></div></div></div>'+
-   '<div class="card" style="padding:10px">'+ctTjHtml(x,v,k,false)+'</div>'+ctAvisos(t.av);
+   '<div class="card" style="padding:10px">'+ctTjHtml(x,v,k,false)+'</div>'+ctAvisos(t.av)+pyCard('cancel',k.id,'Cancel '+(k.nombre||''));
 }
 /* ---- proyecto: resumen y consolidado ---- */
 function ctProy(x){
@@ -5366,48 +5366,90 @@ async function ctDescarga(arr,name){
   await dl.save({filename:name,data:new Blob([arr],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});toast('Excel descargado');
 }
 const ctAviso=e=>modal({title:'Aviso',ok:'Entendido',noCancel:true,html:'<p style="margin:0">No se pudo generar el Excel: '+esc((e&&e.message)||e)+'</p>',onOk:()=>true});
+
+async function ctThumbImg(svg){
+  try{let t=String(svg||'').replace(/<\?xml[^>]*>/,'');if(!t)return null;if(!/xmlns=/.test(t))t=t.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');
+    const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(t);});
+    const w=im.naturalWidth||300,h=im.naturalHeight||240,sc=Math.min(4,1200/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(h*sc);
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);return {d:c.toDataURL('image/jpeg',.9),w:c.width,h:c.height};}catch(e){return null;}
+}
+async function ctPdf(x,v,k){
+  const J=window.jspdf&&window.jspdf.jsPDF;if(!J)throw new Error('No se cargó el generador de PDF. Revise su conexión y recargue la página.');
+  const doc=new J({orientation:'portrait',unit:'mm',format:'letter'});if(typeof doc.autoTable!=='function')throw new Error('No se cargó el generador de tablas del PDF. Recargue la página.');
+  const T=pdfT,W=doc.internal.pageSize.getWidth(),M=12,t=ctTj(k),tj=k.tj,q=Number(k.cant)||1;
+  const BG=[122,18,38];
+  doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(20,30,40);doc.text('TARJETA DE PRECIOS UNITARIOS',M,16);
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90,100,110);doc.text(T('Grupo Catraar México'),M,21);
+  const im=await ctThumbImg(k.thumb);let yTop=26;
+  if(im){const mw=34,mh=34,r=Math.min(mw/im.w,mh/im.h),iw=im.w*r,ih=im.h*r;doc.addImage(im.d,'JPEG',W-M-mw+(mw-iw)/2,10+(mh-ih)/2,iw,ih);doc.setDrawColor(200);doc.rect(W-M-mw,10,mw,mh);}
+  doc.autoTable({startY:yTop,margin:{left:M,right:im?W-M-(W-M-110):M},tableWidth:im?W-2*M-40:W-2*M,theme:'grid',styles:{fontSize:9,cellPadding:1.6},columnStyles:{0:{fillColor:BG,textColor:255,cellWidth:24,fontStyle:'bold'}},
+    body:[['Obra',T(x.nombre)],['Cliente',T(x.cliente)],['Atención',T(tj.atencion||'')],['Fecha',todayISO()],['Ciudad',T(x.lugar)]]});
+  let y=doc.lastAutoTable.finalY+4;if(im)y=Math.max(y,46);
+  doc.autoTable({startY:y,margin:{left:M,right:M},theme:'grid',styles:{fontSize:8.5,cellPadding:1.8,valign:'top'},columnStyles:{0:{cellWidth:W-2*M-52},1:{cellWidth:26,halign:'right'},2:{cellWidth:26,halign:'right'}},
+    body:[[{content:T(tj.desc||''),rowSpan:3},'P.U. (pza)',money(t.total)],['P.U. (m2)',money(t.pu2)],['Area (m2)',ctQ(t.area)]]});
+  const body=[];
+  const sec=(num,nom,rows,tot)=>{body.push([{content:num+'.00',styles:{fillColor:BG,textColor:255,fontStyle:'bold',halign:'center'}},{content:T(nom),colSpan:5,styles:{fillColor:[241,243,245],fontStyle:'bold'}}]);
+    rows.forEach((z,i)=>body.push([num+'.'+String(i+1).padStart(2,'0'),T(z.m?z.m.codigo+'  '+z.m.nombre:(z.r.hint?'(sin material) '+z.r.hint:'(sin material)')),z.m?T(z.m.unidad).replace('²','2'):'',ctQ(z.n),z.m?money(z.pu):'',money(z.imp)]));
+    body.push([{content:'Total '+T(nom)+':',colSpan:5,styles:{halign:'right',fontStyle:'bold'}},{content:money(tot),styles:{fontStyle:'bold'}}]);};
+  const tt=(l,v2,st)=>body.push([{content:T(l),colSpan:5,styles:Object.assign({halign:'right',fontStyle:'bold'},st||{})},{content:money(v2),styles:Object.assign({fontStyle:'bold'},st||{})}]);
+  t.secs.forEach((s2,i)=>sec(i+1,s2.nom,s2.rows,s2.tot));
+  tt('Subtotal Materiales:',t.sub);tt('Mat. de consumo '+tj.consumo+'%:',t.consumo);tt('Total de Materiales:',t.totMat,{fillColor:[241,243,245]});
+  sec(5,'Mano de obra',t.mrows,t.mo);tt('Factor de mando intermedio '+tj.fmando+'%:',t.fm);tt('Factor de herramienta menor '+tj.fherr+'%:',t.fh);tt('Total de Mano de Obra:',t.totMO,{fillColor:[241,243,245]});
+  tt('Costo Directo:',t.cd);tt('Indirectos '+tj.indir+'%:',t.indir);tt('Equipo de elevacion '+tj.equipo+'%:',t.equipo);tt('Fianzas '+tj.fianzas+'%:',t.fianzas);tt('Utilidad '+tj.util+'%:',t.util);
+  tt('Total de Pieza:',t.total,{fillColor:BG,textColor:255});if(q>1)tt('x '+q+' piezas en el nivel:',t.total*q);
+  doc.autoTable({startY:doc.lastAutoTable.finalY+3,margin:{left:M,right:M},theme:'grid',head:[['#','Material','Unidad','Cant.','P. Unitario','Importe']],headStyles:{fillColor:[248,249,250],textColor:[91,107,117],fontSize:8},styles:{fontSize:8.5,cellPadding:1.5},
+    columnStyles:{0:{cellWidth:16},2:{cellWidth:16,halign:'center'},3:{cellWidth:20,halign:'right'},4:{cellWidth:26,halign:'right'},5:{cellWidth:28,halign:'right'}},body:body,
+    didParseCell:d=>{if(d.section==='body'&&d.column.index>=3&&typeof d.cell.raw==='string')d.cell.styles.halign='right';}});
+  try{pdfFoot(doc);}catch(e){}
+  return doc.output('blob');
+}
 /* ---- edición de celdas ---- */
 document.addEventListener('change',async ev=>{
   const t=ev.target;if(!t||!t.dataset||!t.dataset.tj||t.closest('[data-ro="1"]'))return;
   const c=caCurCT();if(!c)return;const k=c.k,tj=ctEnsure(k),f=t.dataset.tj,lst=s=>s==='mo'?tj.mo:tj.secs[s];
-  if(f==='f'){const r=lst(t.dataset.s).find(z=>z.id===t.dataset.r);if(r)r.f=t.value.trim();}
+  const LG=txt=>pyLog('cancel',k.id,txt,c.x.id),rn=r=>{const m=(S.mat||[]).find(z=>z.id===r.mid);return '«'+(m?m.nombre:(r.hint||'renglón sin material'))+'»';};
+  if(f==='f'){const r=lst(t.dataset.s).find(z=>z.id===t.dataset.r);if(r){const ov=r.f;r.f=t.value.trim();if(ov!==r.f)LG('Cantidad de '+rn(r)+': '+(ov||'—')+' → '+(r.f||'—'));}}
   else if(f==='mat'){const r=lst(t.dataset.s).find(z=>z.id===t.dataset.r);if(!r)return;const txt=t.value.trim(),n=matN(txt);
-    if(!n){r.mid='';}
+    const om=(S.mat||[]).find(z=>z.id===r.mid),oldn=om?om.nombre:'—';
+    if(!n){r.mid='';if(om)LG('Material quitado de un renglón: '+oldn);}
     else{const ms=(S.mat||[]).filter(m=>m.k==='mat');
       let m=ms.find(z=>matN(z.codigo+' · '+z.nombre)===n)||ms.find(z=>matN(z.codigo)===n)||ms.find(z=>matN(z.nombre)===n);
       if(!m){const cand=ms.filter(z=>matN(z.codigo+' '+z.nombre).indexOf(n)>=0);if(cand.length===1)m=cand[0];}
       if(!m){const secs=CT_MATSEC[t.dataset.s]||[];const rr=r;
         matModal(null,{nombre:txt,sec:secs[0]||'',aviso:'Ese material aún no está en el catálogo. Regístrelo una sola vez y quedará disponible para todos.',after:async o=>{rr.mid=o.id;await pregSaveA(c.x);}});render();return;}
-      r.mid=m.id;}}
+      r.mid=m.id;if(m.id!==(om&&om.id))LG('Material de renglón asignado: '+oldn+' → '+m.nombre);}}
   else if(f.indexOf('d:')===0)tj.desp[f.slice(2)]=Math.max(0,Number(t.value)||0);
-  else if(f.indexOf('p:')===0)tj[f.slice(2)]=Math.max(0,Number(t.value)||0);
-  else if(f==='desc')tj.desc=t.value;else if(f==='atn')tj.atencion=t.value;
+  else if(f.indexOf('p:')===0){const ov=tj[f.slice(2)];tj[f.slice(2)]=Math.max(0,Number(t.value)||0);const NMP={consumo:'Mat. de consumo',fmando:'Factor de mando intermedio',fherr:'Factor de herramienta menor',indir:'Indirectos',equipo:'Equipo de elevación',fianzas:'Fianzas',util:'Utilidad'};if(ov!==tj[f.slice(2)])LG((NMP[f.slice(2)]||f)+': '+ov+'% → '+tj[f.slice(2)]+'%');}
+  else if(f==='desc'){tj.desc=t.value;LG('Descripción del concepto editada');}else if(f==='atn'){tj.atencion=t.value;LG('Atención: '+(t.value||'—'));}
   await pregSaveA(c.x);
 });
 /* ---- Biblioteca ---- */
 function bibHtml(){
   const q=matN(S.bibq||''),all=(S.mat||[]).filter(m=>m.k==='bib').sort((a,b)=>(b.creado||0)-(a.creado||0)),toks=q.split(/\s+/).filter(Boolean);
   const hit=b=>!toks.length||toks.every(w=>matN([b.nombre,b.nota,b.autor].join(' ')).indexOf(w)>=0);const l=all.filter(hit);
-  let h='<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div><b style="font-size:16px">Biblioteca de cancels</b><div class="muted" style="font-size:13px">'+all.length+' cancel'+(all.length===1?'':'es')+' guardado'+(all.length===1?'':'s')+' por el equipo. Cualquier arquitecto puede verlos y usarlos en su proyecto.</div></div><input id="bib-q" placeholder="Buscar…" value="'+esc(S.bibq||'')+'" style="max-width:240px"></div></div>';
+  let h='<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div><b style="font-size:16px">Biblioteca de cancels</b><div class="muted" style="font-size:13px">'+all.length+' cancel'+(all.length===1?'':'es')+' guardado'+(all.length===1?'':'s')+' por el equipo. Cualquier arquitecto puede verlos y usarlos en su proyecto.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="pymod" data-e="bib" data-r="*" data-t="Biblioteca">Historial y comentarios</button><input id="bib-q" placeholder="Buscar…" value="'+esc(S.bibq||'')+'" style="max-width:240px"></div></div></div>';
   if(!l.length)return h+'<div class="empty card">'+(all.length?'Sin resultados.':'Aún no hay cancels en la Biblioteca. Arme uno y pulse «Guardar en la Biblioteca» en su tarjeta.')+'</div>';
   h+='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">';
   l.forEach(b=>{const t=ctTj(b);
-    h+='<div class="card" style="margin:0"><div style="height:150px;border:1px solid var(--line);border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden">'+(b.thumb?b.thumb.replace(/<\?xml[^>]*>/,'').replace(/<svg /,'<svg style="max-width:100%;max-height:100%" '):'<span class="muted">Sin vista</span>')+'</div><b style="display:block;margin-top:8px">'+esc(b.nombre)+'</b><div class="muted" style="font-size:12.5px">'+esc(b.w)+' × '+esc(b.h)+' mm · por '+esc(b.autor||'—')+' · '+esc(fstamp(b.creado))+'</div>'+(b.nota?'<div style="font-size:13px;margin-top:4px">'+esc(b.nota)+'</div>':'')+'<div style="margin-top:6px">'+ctMonto(t.total)+' <span class="muted" style="font-size:12px">por pieza</span></div><div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-act="bibver" data-id="'+esc(b.id)+'">Ver tarjeta</button><button class="btn sm primary" data-act="bibusar" data-id="'+esc(b.id)+'">Usar en un proyecto</button>'+(b.uid===myId?'<button class="btn sm danger" data-act="bibdel" data-id="'+esc(b.id)+'">Eliminar</button>':'')+'</div></div>';});
+    h+='<div class="card" style="margin:0"><div style="height:150px;border:1px solid var(--line);border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden">'+(b.thumb?b.thumb.replace(/<\?xml[^>]*>/,'').replace(/<svg /,'<svg style="max-width:100%;max-height:100%" '):'<span class="muted">Sin vista</span>')+'</div><b style="display:block;margin-top:8px">'+esc(b.nombre)+'</b><div class="muted" style="font-size:12.5px">'+esc(b.w)+' × '+esc(b.h)+' mm · por '+esc(b.autor||'—')+' · '+esc(fstamp(b.creado))+'</div>'+(b.nota?'<div style="font-size:13px;margin-top:4px">'+esc(b.nota)+'</div>':'')+'<div style="margin-top:6px">'+ctMonto(t.total)+' <span class="muted" style="font-size:12px">por pieza</span></div><div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-act="bibver" data-id="'+esc(b.id)+'">Ver tarjeta</button><button class="btn sm primary" data-act="bibusar" data-id="'+esc(b.id)+'">Usar en un proyecto</button>'+'<button class="btn sm" data-act="pymod" data-e="bib" data-r="'+esc(b.id)+'" data-t="'+esc(b.nombre)+'">Comentarios ('+pyCount('bib',b.id)+')</button>'+(b.uid===myId?'<button class="btn sm danger" data-act="bibdel" data-id="'+esc(b.id)+'">Eliminar</button>':'')+'</div></div>';});
   return h+'</div>';
 }
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='bib-q'){S.bibq=e.target.value;const p=e.target.selectionStart;render();const n=document.getElementById('bib-q');if(n){n.focus();try{n.setSelectionRange(p,p);}catch(_){}}}});
 Object.assign(A,{
-  tjadd(el){const c=caCurCT();if(!c)return;const tj=ctEnsure(c.k),s=el.dataset.s,l=s==='mo'?tj.mo:tj.secs[s];l.push({id:'r'+Math.random().toString(36).slice(2,8),mid:'',hint:'',f:'0'});pregSaveA(c.x);},
-  tjdel(el){const c=caCurCT();if(!c)return;const tj=ctEnsure(c.k),s=el.dataset.s,l=s==='mo'?tj.mo:tj.secs[s],i=l.findIndex(z=>z.id===el.dataset.r);if(i>=0)l.splice(i,1);pregSaveA(c.x);},
-  async tjxlsx(el){const c=caCurCT();if(!c)return;try{const X=window.XLSX;const wb=X.utils.book_new(),MX='"$"#,##0.00';ctEnsure(c.k);const w=X.utils.aoa_to_sheet(ctTjAoa(c.x,c.v,c.k));w['!cols']=[{wch:8},{wch:44},{wch:12},{wch:9},{wch:12},{wch:26},{wch:16}];Object.keys(w).forEach(a=>{if(/^[FG]\d+$/.test(a)&&w[a].t==='n')w[a].z=MX;});X.utils.book_append_sheet(wb,w,'Tarjeta');
+  tjadd(el){const c=caCurCT();if(!c)return;const tj=ctEnsure(c.k),s=el.dataset.s,l=s==='mo'?tj.mo:tj.secs[s];pyLog('cancel',c.k.id,'Renglón agregado en '+(s==='mo'?'Mano de obra':(CT_SECS.find(z=>z[0]===s)||[0,s])[1]),c.x.id);l.push({id:'r'+Math.random().toString(36).slice(2,8),mid:'',hint:'',f:'0'});pregSaveA(c.x);},
+  tjdel(el){const c=caCurCT();if(!c)return;const tj=ctEnsure(c.k),s=el.dataset.s,l=s==='mo'?tj.mo:tj.secs[s],i=l.findIndex(z=>z.id===el.dataset.r);if(i>=0){const m=(S.mat||[]).find(z=>z.id===l[i].mid);pyLog('cancel',c.k.id,'Renglón quitado: '+(m?m.nombre:(l[i].hint||'sin material'))+' (cant. '+(l[i].f||0)+')',c.x.id);l.splice(i,1);}pregSaveA(c.x);},
+  async tjxlsx(el){const c=caCurCT();if(!c)return;try{pyLog('cancel',c.k.id,'Descargó la tarjeta en Excel',c.x.id);const X=window.XLSX;const wb=X.utils.book_new(),MX='"$"#,##0.00';ctEnsure(c.k);const w=X.utils.aoa_to_sheet(ctTjAoa(c.x,c.v,c.k));w['!cols']=[{wch:8},{wch:44},{wch:12},{wch:9},{wch:12},{wch:26},{wch:16}];Object.keys(w).forEach(a=>{if(/^[FG]\d+$/.test(a)&&w[a].t==='n')w[a].z=MX;});X.utils.book_append_sheet(wb,w,'Tarjeta');
     await ctDescarga(X.write(wb,{type:'array',bookType:'xlsx'}),'tarjeta-'+String(c.k.nombre||'cancel').replace(/[^\w]+/g,'-').toLowerCase()+'-'+todayISO()+'.xlsx');}catch(e){ctAviso(e);}},
+  async tjpdf(){const c=caCurCT();if(!c)return;try{ctEnsure(c.k);pyLog('cancel',c.k.id,'Descargó la tarjeta en PDF',c.x.id);const blob=await ctPdf(c.x,c.v,c.k);const dl=(typeof claude!=='undefined'&&claude.use)?await claude.use('downloads'):null;if(!dl)throw new Error('La descarga no está disponible aquí. Abra la app desde su enlace publicado.');
+    await dl.save({filename:'tarjeta-'+String(c.k.nombre||'cancel').replace(/[^\w]+/g,'-').toLowerCase()+'-'+todayISO()+'.pdf',data:blob});toast('PDF descargado');}
+    catch(e){modal({title:'Aviso',ok:'Entendido',noCancel:true,html:'<p style="margin:0">No se pudo generar el PDF: '+esc((e&&e.message)||e)+'</p>',onOk:()=>true});}},
   async ctxlsx(el){const x=(S.preg||[]).find(y=>y.id===el.dataset.id);if(!x)return;try{await ctDescarga(ctXlsx(x),'cotizacion-'+(x.folio||'proyecto')+'-'+String(x.nombre||'').replace(/[^\w]+/g,'-').toLowerCase()+'-'+todayISO()+'.xlsx');}catch(e){ctAviso(e);}},
   tjbib(){const c=caCurCT();if(!c)return;const k=c.k;ctEnsure(k);
     modal({title:'Guardar en la Biblioteca',ok:'Guardar',html:'<div class="f"><label for="bb-n">Nombre <i>*</i></label><input id="bb-n" maxlength="100" value="'+esc(k.nombre||'')+'"></div><div class="f"><label for="bb-t">Nota (opcional)</label><input id="bb-t" maxlength="160" placeholder="Ej. Ventana fija Serie 45, vidrio templado 6 mm"></div><p class="muted" style="font-size:13px;margin:8px 0 0">Se guarda la vista del cancel y su tarjeta de precios. Los demás arquitectos podrán verlo y usarlo; los precios siempre salen del catálogo.</p>',
       onOk:async root=>{const n=root.querySelector('#bb-n').value.trim();if(!n)return 'Escriba el nombre.';
         if((S.mat||[]).some(z=>z.k==='bib'&&matN(z.nombre)===matN(n)))return 'Ya existe un cancel con ese nombre en la Biblioteca.';
         const o={id:rid(),k:'bib',nombre:n,nota:root.querySelector('#bb-t').value.trim(),json:k.json,thumb:k.thumb||'',w:k.w,h:k.h,cols:k.cols,tj:JSON.parse(JSON.stringify(k.tj)),autor:(typeof nm==='function'?nm(myId):'')||'',uid:myId,creado:Date.now()};
-        try{await matSave(o);}catch(e){return 'No se pudo guardar: '+((e&&e.message)||e);}toast('Guardado en la Biblioteca.');render();return true;}});},
+        try{await matSave(o);}catch(e){return 'No se pudo guardar: '+((e&&e.message)||e);}pyLog('bib',o.id,'Guardado en la Biblioteca desde «'+k.nombre+'» (proyecto '+c.x.nombre+')');pyLog('cancel',k.id,'Guardado en la Biblioteca como «'+n+'»',c.x.id);toast('Guardado en la Biblioteca.');render();return true;}});},
   bibver(el){const b=(S.mat||[]).find(z=>z.id===el.dataset.id);if(!b)return;
     modal({title:b.nombre,ok:'Cerrar',noCancel:true,wide:true,html:(b.thumb?'<div style="height:150px;display:flex;justify-content:center;margin-bottom:8px;background:#fff;border:1px solid var(--line);border-radius:8px">'+b.thumb.replace(/<\?xml[^>]*>/,'').replace(/<svg /,'<svg style="max-width:100%;max-height:100%" ')+'</div>':'')+ctTjHtml(null,null,b,true),onOk:()=>true});},
   bibusar(el){const b=(S.mat||[]).find(z=>z.id===el.dataset.id);if(!b)return;
@@ -5417,9 +5459,38 @@ Object.assign(A,{
       onOk:async root=>{const [pid,nid]=root.querySelector('#bu-s').value.split('|'),q=Number(root.querySelector('#bu-q').value);if(!Number.isInteger(q)||q<1)return 'Escriba una cantidad entera mayor a cero.';
         const x=(S.preg||[]).find(y=>y.id===pid),v=x&&x.analisis.niveles.find(z=>z.id===nid);if(!v)return 'No se encontró el nivel.';
         v.cancels=v.cancels||[];v.cancels.push({id:rid(),cant:q,nombre:b.nombre,json:b.json,thumb:b.thumb,w:b.w,h:b.h,cols:b.cols,t:Date.now(),uid:myId,tj:JSON.parse(JSON.stringify(b.tj)),deBiblioteca:b.id});
-        const r=await pregSaveA(x);if(r===true)toast('Cancel agregado a '+v.nombre+'.');return r;}});},
+        const nk=v.cancels[v.cancels.length-1];const r=await pregSaveA(x);if(r===true){pyLog('bib',b.id,'Usado en el proyecto «'+x.nombre+'», nivel «'+v.nombre+'» ('+q+' pza'+(q===1?'':'s')+')');pyLog('cancel',nk.id,'Cancel agregado desde la Biblioteca: «'+b.nombre+'»',x.id);pyLog('proy',x.id,'Cancel «'+b.nombre+'» agregado a '+v.nombre+' desde la Biblioteca');toast('Cancel agregado a '+v.nombre+'.');}return r;}});},
   bibdel(el){const b=(S.mat||[]).find(z=>z.id===el.dataset.id);if(!b)return;
-    modal({title:'Eliminar de la Biblioteca',ok:'Eliminar',html:'<p style="margin:0">¿Eliminar <b>'+esc(b.nombre)+'</b> de la Biblioteca? Los proyectos que ya lo usan no cambian.</p>',onOk:async()=>{try{if(matColl)await matColl.doc(b.id).delete();}catch(e){return 'No se pudo eliminar: '+((e&&e.message)||e);}S.mat=(S.mat||[]).filter(z=>z.id!==b.id);render();return true;}});}
+    modal({title:'Eliminar de la Biblioteca',ok:'Eliminar',html:'<p style="margin:0">¿Eliminar <b>'+esc(b.nombre)+'</b> de la Biblioteca? Los proyectos que ya lo usan no cambian.</p>',onOk:async()=>{try{if(matColl)await matColl.doc(b.id).delete();}catch(e){return 'No se pudo eliminar: '+((e&&e.message)||e);}S.mat=(S.mat||[]).filter(z=>z.id!==b.id);pyLog('bib','*','Eliminado de la Biblioteca: «'+b.nombre+'»');render();return true;}});}
+});
+
+/* ===== Historial y comentarios (Proyectos) — se guardan como registros nuevos, sin modificar los existentes ===== */
+function pyLog(ent,ref,txt,pid){
+  try{const o={id:rid(),k:'log',ent:ent,ref:ref||'*',pid:pid||'',txt:String(txt||'').slice(0,600),t:Date.now(),uid:myId,nom:(typeof nm==='function'?nm(myId):'')||'',rol:ROLES[S.role]||''};
+    const pr=matSave(o);if(pr&&pr.catch)pr.catch(()=>{});}catch(e){}
+}
+function pyItems(ent,ref,pid,kind){
+  const ents=ent==='mat'?['mat','fam']:[ent];
+  return (S.mat||[]).filter(o=>o.k===kind&&(ref==='*'?ents.indexOf(o.ent)>=0:((o.ent===ent&&o.ref===ref)||(pid&&o.pid===ref&&ent==='proy')))).sort((a,b)=>(b.t||0)-(a.t||0));
+}
+const pyCount=(ent,ref)=>pyItems(ent,ref,ent==='proy',"com").length;
+function pyBody(ent,ref,titulo){
+  const com=pyItems(ent,ref,ent==='proy','com'),log=pyItems(ent,ref,ent==='proy','log'),who=o=>esc(o.nom||nm(o.uid)||'Usuario')+(o.rol?' <span class="muted">· '+esc(o.rol)+'</span>':'');
+  const key=ent+'|'+ref;
+  return '<div data-pyk="'+esc(key)+'" data-pyt="'+esc(titulo||'')+'"><div class="f"><label>Comentarios ('+com.length+')</label><textarea data-pytx rows="2" maxlength="800" placeholder="Escriba un comentario para el equipo…"></textarea><div style="margin-top:6px"><button class="btn sm primary" data-act="pycom">Publicar comentario</button></div></div>'+
+   (com.length?'<div style="margin-top:8px;max-height:240px;overflow:auto">'+com.map(o=>'<div style="padding:7px 0;border-top:1px solid var(--line)"><div style="font-size:12.5px"><b>'+who(o)+'</b> <span class="muted">'+esc(fstamp(o.t))+'</span></div><div style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px">'+esc(o.txt)+'</div></div>').join('')+'</div>':'')+
+   '<details style="margin-top:12px"'+(com.length?'':' open')+'><summary style="cursor:pointer;font-weight:600">Historial ('+log.length+')</summary>'+(log.length?'<div style="max-height:260px;overflow:auto;margin-top:6px">'+log.map(o=>'<div style="padding:6px 0;border-top:1px solid var(--line);font-size:13.5px"><span class="muted">'+esc(fstamp(o.t))+'</span> · <b>'+who(o)+'</b> '+esc(o.txt)+'</div>').join('')+'</div>':'<p class="muted" style="margin:6px 0 0">Aún sin movimientos registrados.</p>')+'</details></div>';
+}
+function pyCard(ent,ref,titulo){return '<div class="card"><b>Comentarios e historial</b><div class="muted" style="font-size:12.5px;margin:2px 0 8px">Todo movimiento queda registrado con fecha, persona y detalle. Los comentarios los ve todo el equipo de Proyectos.</div>'+pyBody(ent,ref,titulo)+'</div>';}
+function pyModal(ent,ref,titulo){modal({title:titulo||'Comentarios e historial',ok:'Cerrar',noCancel:true,wide:true,html:pyBody(ent,ref,titulo),onOk:()=>true});}
+Object.assign(A,{
+  pymod(el){pyModal(el.dataset.e,el.dataset.r,el.dataset.t);},
+  async pycom(el){const box=el.closest('[data-pyk]');if(!box)return;const ta=box.querySelector('[data-pytx]'),txt=(ta.value||'').trim();if(!txt){toast('Escriba el comentario.');return;}
+    const [ent,ref]=box.dataset.pyk.split('|'),tit=box.dataset.pyt;
+    const pid=ent==='cancel'?((caCurCT()||{}).x||{}).id||'':'';
+    const o={id:rid(),k:'com',ent:ent,ref:ref,pid:pid,txt:txt.slice(0,800),t:Date.now(),uid:myId,nom:(typeof nm==='function'?nm(myId):'')||'',rol:ROLES[S.role]||''};
+    try{await matSave(o);}catch(e){toast('No se pudo guardar el comentario: '+((e&&e.message)||e));return;}
+    const inModal=!!el.closest('#modal');if(inModal){closeModal();pyModal(ent,ref,tit);}else render();}
 });
 function caCurCT(){for(const x of (S.preg||[]))for(const v of ((x.analisis||{}).niveles||[]))for(const k of (v.cancels||[]))if(k.id===S.pregCa)return {x:x,v:v,k:k};return null;}
 
@@ -5435,14 +5506,14 @@ function famTot(f){return (f.items||[]).reduce((n,it)=>{const m=(S.mat||[]).find
 function matHtml(){
   const q=matN(S.matq||''),all=(S.mat||[]),ms=all.filter(m=>m.k==='mat'),fs=all.filter(m=>m.k==='fam');
   const toks=q.split(/\s+/).filter(Boolean),hit=m=>{if(!toks.length)return true;const t=matN([m.codigo,m.nombre,m.prov].join(' '));return toks.every(w=>t.indexOf(w)>=0);};
-  let h='<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div><b style="font-size:16px">Catálogo de materiales</b><div class="muted" style="font-size:13px">'+ms.length+' material'+(ms.length===1?'':'es')+' · '+fs.length+' familia'+(fs.length===1?'':'s')+'</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="matnew">+ Material</button><button class="btn" data-act="famnew">+ Familia</button><button class="btn" data-act="matxlsx">⬆ Subir Excel</button><button class="btn" data-act="matplantilla">⬇ Plantilla Excel</button>'+(CA_ON?'<button class="btn" data-act="matdesdeanal">Cargar desde análisis</button>':'')+'</div></div><input type="file" id="mat-file" accept=".xlsx,.xls,.csv" style="display:none"><div class="f" style="margin-top:12px"><input id="mat-q" placeholder="Buscar por código, nombre o proveedor" value="'+esc(S.matq||'')+'" autocomplete="off"></div></div>';
+  let h='<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div><b style="font-size:16px">Catálogo de materiales</b><div class="muted" style="font-size:13px">'+ms.length+' material'+(ms.length===1?'':'es')+' · '+fs.length+' familia'+(fs.length===1?'':'s')+'</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="matnew">+ Material</button><button class="btn" data-act="famnew">+ Familia</button><button class="btn" data-act="matxlsx">⬆ Subir Excel</button><button class="btn" data-act="matplantilla">⬇ Plantilla Excel</button><button class="btn" data-act="pymod" data-e="mat" data-r="*" data-t="Catálogo de materiales">Historial y comentarios</button>'+(CA_ON?'<button class="btn" data-act="matdesdeanal">Cargar desde análisis</button>':'')+'</div></div><input type="file" id="mat-file" accept=".xlsx,.xls,.csv" style="display:none"><div class="f" style="margin-top:12px"><input id="mat-q" placeholder="Buscar por código, nombre o proveedor" value="'+esc(S.matq||'')+'" autocomplete="off"></div></div>';
   h+='<div class="card"><b>Familias</b><div class="muted" style="font-size:12.5px;margin:2px 0 10px">Una familia o serie agrupa los materiales que la forman. En el análisis puede insertarla completa con un clic.</div>';
   const ff=fs.filter(f=>hit(f)||(f.items||[]).some(it=>{const m=ms.find(z=>z.id===it.mid);return m&&hit(m);}));
   if(!ff.length)h+='<div class="muted">'+(fs.length?'Sin resultados.':'Aún no hay familias. Pulse «+ Familia» para crear la primera.')+'</div>';
   else h+='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">'+ff.map(f=>{const it=(f.items||[]).map(z=>{const m=ms.find(y=>y.id===z.mid);return m?'<div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:2px 0"><span>'+esc(m.nombre)+' <span class="muted">× '+esc(z.cant)+' '+esc(m.unidad)+'</span></span><span class="muted">'+money((Number(z.cant)||0)*(Number(m.costo)||0))+'</span></div>':'';}).join('');return '<div style="border:1px solid var(--line);border-radius:14px;padding:12px"><div style="display:flex;justify-content:space-between;gap:8px"><div><div class="muted mono" style="font-size:12px">'+esc(f.codigo||'')+'</div><b>'+esc(f.nombre)+'</b></div><b>'+money(famTot(f))+'</b></div><div style="margin:8px 0">'+(it||'<span class="muted" style="font-size:12.5px">Sin componentes</span>')+'</div><div style="display:flex;gap:6px"><button class="btn sm" data-act="famedit" data-id="'+esc(f.id)+'">Editar</button><button class="btn sm danger" data-act="matdel" data-id="'+esc(f.id)+'">Eliminar</button></div></div>';}).join('')+'</div>';
   const mm=ms.filter(hit).sort((a,b)=>String(a.codigo).localeCompare(String(b.codigo)));
   h+='</div><div class="card"><div class="row" style="justify-content:space-between"><b>Materiales'+(toks.length?' ('+mm.length+' de '+ms.length+')':' ('+ms.length+')')+'</b>'+(toks.length?'<button class="btn sm" data-act="matq0">Limpiar búsqueda</button>':'')+'</div>';
-  const row=m=>{const fm=fs.filter(f=>(f.items||[]).some(z=>z.mid===m.id)).map(f=>esc(f.nombre)).join(', ');return '<tr><td class="mono">'+esc(m.codigo)+'</td><td><b>'+esc(m.nombre)+'</b></td><td>'+esc(m.prov||'—')+'</td><td>'+esc(m.unidad)+'</td><td style="text-align:right">'+money(m.costo)+'</td><td class="muted" style="font-size:12.5px">'+(fm||'—')+'</td><td style="white-space:nowrap"><button class="btn sm" data-act="matedit" data-id="'+esc(m.id)+'">Editar</button> <button class="btn sm danger" data-act="matdel" data-id="'+esc(m.id)+'">Eliminar</button></td></tr>';};
+  const row=m=>{const fm=fs.filter(f=>(f.items||[]).some(z=>z.mid===m.id)).map(f=>esc(f.nombre)).join(', ');return '<tr><td class="mono">'+esc(m.codigo)+'</td><td><b>'+esc(m.nombre)+'</b></td><td>'+esc(m.prov||'—')+'</td><td>'+esc(m.unidad)+'</td><td style="text-align:right">'+money(m.costo)+'</td><td class="muted" style="font-size:12.5px">'+(fm||'—')+'</td><td style="white-space:nowrap"><button class="btn sm" data-act="matedit" data-id="'+esc(m.id)+'">Editar</button> <button class="btn sm" data-act="pymod" data-e="mat" data-r="'+esc(m.id)+'" data-t="'+esc(m.nombre)+'">Historial ('+pyCount('mat',m.id)+')</button> <button class="btn sm danger" data-act="matdel" data-id="'+esc(m.id)+'">Eliminar</button></td></tr>';};
   if(!mm.length)h+='<div class="muted" style="margin-top:8px">'+(ms.length?'Sin resultados.':'Aún no hay materiales. Pulse «+ Material», suba un Excel o cárguelos desde un análisis.')+'</div>';
   else{const secs=MAT_SEC().map(r=>[r[0],r[1]]).concat([['','Sin sección']]);
     secs.forEach(sc=>{const l=mm.filter(m=>(MAT_SEC().some(r=>r[0]===m.sec)?m.sec:'')===sc[0]);if(!l.length)return;
@@ -5456,8 +5527,10 @@ function matModal(m,opt){
     if(!n)return 'Escriba el nombre.';if(k===''||!(Number(k)>=0))return 'Escriba el costo unitario.';
     if(c&&(S.mat||[]).some(z=>z.k==='mat'&&z.id!==(m&&m.id)&&matN(z.codigo)===matN(c)))return 'Ya existe un material con ese código.';
     {const d=(S.mat||[]).find(z=>z.k==='mat'&&z.id!==(m&&m.id)&&matN(z.nombre).replace(/\s+/g,'')===matN(n).replace(/\s+/g,''));if(d)return 'Ya está registrado: «'+d.codigo+' · '+d.nombre+'». Un material no se puede repetir (aunque cambie mayúsculas o minúsculas).';}
-    const o=m||{id:rid(),k:'mat',creado:Date.now(),uid:myId};o.codigo=c||matNext('mat');o.nombre=n;o.prov=pv;o.unidad=u;o.costo=Number(k);o.sec=root.querySelector('#mt-s').value;
-    try{await matSave(o);}catch(e){return 'No se pudo guardar: '+((e&&e.message)||e);}if(opt.after)await opt.after(o);render();return true;}});
+    const old=m?Object.assign({},m):null;const o=m||{id:rid(),k:'mat',creado:Date.now(),uid:myId};o.codigo=c||matNext('mat');o.nombre=n;o.prov=pv;o.unidad=u;o.costo=Number(k);o.sec=root.querySelector('#mt-s').value;
+    try{await matSave(o);}catch(e){return 'No se pudo guardar: '+((e&&e.message)||e);}if(!old)pyLog('mat',o.id,'Material registrado: '+o.codigo+' · '+o.nombre+' ('+(o.prov||'sin proveedor')+', '+money(o.costo)+' por '+o.unidad+')');
+    else{const ch=[];if(old.costo!==o.costo)ch.push('costo '+money(old.costo)+' → '+money(o.costo));if(old.nombre!==o.nombre)ch.push('nombre «'+old.nombre+'» → «'+o.nombre+'»');if(old.codigo!==o.codigo)ch.push('código '+old.codigo+' → '+o.codigo);if((old.prov||'')!==(o.prov||''))ch.push('proveedor '+(old.prov||'—')+' → '+(o.prov||'—'));if(old.unidad!==o.unidad)ch.push('unidad '+old.unidad+' → '+o.unidad);if((old.sec||'')!==(o.sec||''))ch.push('sección');if(ch.length)pyLog('mat',o.id,'Material editado: '+ch.join('; '));}
+    if(opt.after)await opt.after(o);render();return true;}});
 }
 function famModal(f){
   const ms=(S.mat||[]).filter(m=>m.k==='mat').sort((a,b)=>String(a.codigo).localeCompare(String(b.codigo)));
@@ -5468,8 +5541,8 @@ function famModal(f){
     const items=[];root.querySelectorAll('[data-fm]').forEach(ch=>{if(ch.checked){const q=Number(root.querySelector('[data-fq="'+ch.dataset.fm+'"]').value);if(q>0)items.push({mid:ch.dataset.fm,cant:q});}});
     if(!items.length)return 'Marque al menos un material con cantidad mayor a cero.';
     if(c&&(S.mat||[]).some(z=>z.k==='fam'&&z.id!==(f&&f.id)&&matN(z.codigo)===matN(c)))return 'Ya existe una familia con ese código.';
-    const o=f||{id:rid(),k:'fam',creado:Date.now(),uid:myId};o.codigo=c||matNext('fam');o.nombre=n;o.items=items;
-    try{await matSave(o);}catch(e){return 'No se pudo guardar: '+((e&&e.message)||e);}render();return true;}});
+    const o=f||{id:rid(),k:'fam',creado:Date.now(),uid:myId};const nuevaF=!f;o.codigo=c||matNext('fam');o.nombre=n;o.items=items;
+    try{await matSave(o);}catch(e){return 'No se pudo guardar: '+((e&&e.message)||e);}pyLog('fam',o.id,(nuevaF?'Familia creada: ':'Familia editada: ')+o.nombre+' ('+items.length+' material(es))');render();return true;}});
 }
 async function matImport(file){
   const X=window.XLSX;if(!X){toast('No se cargó el lector de Excel. Recargue la página.');return;}
@@ -5484,11 +5557,12 @@ async function matImport(file){
     const codigo=col.codigo>=0?String(r[col.codigo]).trim():'',prov=col.prov>=0?String(r[col.prov]).trim():'',un=col.unidad>=0?MAT_UN(r[col.unidad]):'pza';
     let m=(S.mat||[]).find(z=>z.k==='mat'&&((codigo&&matN(z.codigo)===matN(codigo))||matN(z.nombre).replace(/\s+/g,'')===matN(nombre).replace(/\s+/g,'')));
     const sec=col.sec>=0?matSecId(r[col.sec]):'';
-    if(m){m.nombre=nombre;m.prov=prov||m.prov;m.unidad=un;m.costo=costo;if(sec)m.sec=sec;act++;}else{m={id:rid(),k:'mat',creado:Date.now(),uid:myId,codigo:codigo||matNext('mat'),nombre:nombre,prov:prov,unidad:un,costo:costo,sec:sec};nuevos++;}
-    try{await matSave(m);}catch(e){}
+    let _oc=null;if(m){_oc=m.costo;m.nombre=nombre;m.prov=prov||m.prov;m.unidad=un;m.costo=costo;if(sec)m.sec=sec;act++;}else{m={id:rid(),k:'mat',creado:Date.now(),uid:myId,codigo:codigo||matNext('mat'),nombre:nombre,prov:prov,unidad:un,costo:costo,sec:sec};nuevos++;}
+    try{await matSave(m);if(_oc===null)pyLog('mat',m.id,'Material registrado por importación de Excel: '+m.codigo+' · '+m.nombre+' ('+money(m.costo)+' por '+m.unidad+')');else if(Number(_oc)!==Number(m.costo))pyLog('mat',m.id,'Costo actualizado por importación de Excel: '+money(_oc)+' → '+money(m.costo));}catch(e){}
     const fn=col.familia>=0?String(r[col.familia]).trim():'';
     if(fn){let f=(S.mat||[]).find(z=>z.k==='fam'&&matN(z.nombre)===matN(fn));if(!f){f={id:rid(),k:'fam',creado:Date.now(),uid:myId,codigo:matNext('fam'),nombre:fn,items:[]};fnew++;}
       const q=col.cant>=0&&num(r[col.cant])>0?num(r[col.cant]):1,ex=f.items.find(z=>z.mid===m.id);if(ex)ex.cant=q;else f.items.push({mid:m.id,cant:q});fams++;try{await matSave(f);}catch(e){}}}
+  pyLog('mat','*','Importación de Excel: '+nuevos+' material(es) nuevo(s), '+act+' actualizado(s)');
   render();modal({title:'Excel cargado',ok:'Entendido',noCancel:true,html:'<p style="margin:0"><b>'+nuevos+'</b> material'+(nuevos===1?'':'es')+' nuevo'+(nuevos===1?'':'s')+', <b>'+act+'</b> actualizado'+(act===1?'':'s')+(fnew?', <b>'+fnew+'</b> familia'+(fnew===1?'':'s')+' creada'+(fnew===1?'':'s'):'')+(omit?'.<br><span class="muted">'+omit+' fila'+(omit===1?'':'s')+' sin costo válido se omitieron.</span>':'.')+'</p>',onOk:()=>true});
 }
 function matCand(){const seen={},out=[];const ex=new Set((S.mat||[]).filter(m=>m.k==='mat').map(m=>matN(m.nombre)+'|'+matN(m.prov)));
@@ -5517,7 +5591,7 @@ function pregModal(x){
      if(nuevo){const mx=Math.max(0,...(S.preg||[]).map(y=>parseInt(String(y.folio||'').replace(/\D/g,''),10)||0));o={id:rid(),folio:'PRY-'+String(mx+1).padStart(3,'0'),nombre:n,cliente:c,lugar:lu,tipo:tp,creatorId:myId,creado:Date.now(),estado:'activo'};S.preg.push(o);}
      else{o=x;Object.assign(o,{nombre:n,cliente:c,lugar:lu,tipo:tp,editado:Date.now()});}
      try{if(pregColl)await anSave(pregColl,o);}catch(e){return 'No se pudo guardar: '+((e&&e.message)||e);}
-     toast(nuevo?'Proyecto '+o.folio+' registrado.':'Proyecto actualizado.');render();return true;}});
+     pyLog('proy',o.id,nuevo?'Proyecto registrado ('+o.folio+')':'Datos del proyecto actualizados');toast(nuevo?'Proyecto '+o.folio+' registrado.':'Proyecto actualizado.');render();return true;}});
 }
 let caCtx=null;
 function caOpen(pid,nid,cid){
@@ -5546,7 +5620,7 @@ async function caSave(m){
   if(!caCtx)return;const x=(S.preg||[]).find(y=>y.id===caCtx.pid);const v=x&&((x.analisis||{}).niveles||[]).find(z=>z.id===caCtx.nid);if(!v)return;
   v.cancels=v.cancels||[];let k=caCtx.cid?v.cancels.find(z=>z.id===caCtx.cid):null;
   const dat={nombre:String(m.name||'Cancel'),json:String(m.json||''),thumb:String(m.thumb||''),w:m.width,h:m.height,cols:m.cols,t:Date.now(),uid:myId};
-  if(k)Object.assign(k,dat);else{k=Object.assign({id:rid(),cant:1},dat);v.cancels.push(k);caCtx.cid=k.id;}
+  if(k){Object.assign(k,dat);pyLog('cancel',k.id,'Diseño del cancel guardado desde el Configurador ('+dat.w+' × '+dat.h+' mm)',x.id);}else{k=Object.assign({id:rid(),cant:1},dat);v.cancels.push(k);caCtx.cid=k.id;pyLog('cancel',k.id,'Cancel creado en «'+v.nombre+'»: '+dat.nombre+' ('+dat.w+' × '+dat.h+' mm)',x.id);pyLog('proy',x.id,'Cancel «'+dat.nombre+'» creado en '+v.nombre);}
   try{if(pregColl)await anSave(pregColl,x);}catch(e){toast('No se pudo guardar el cancel: '+((e&&e.message)||e));}
 }
 function caApply(){const z=document.getElementById('tmz'),V=S.caView;if(z&&V)z.style.transform='translate('+V.x+'px,'+V.y+'px) scale('+V.k+')';}
@@ -5718,7 +5792,7 @@ async function pregPdf(x){
 async function pregSaveA(x){try{if(pregColl)await anSave(pregColl,x);}catch(e){return 'No se pudo guardar: '+((e&&e.message)||e);}render();return true;}
 async function pregMover(el,d){
   const x=(S.preg||[]).find(y=>y.id===el.dataset.id);if(!x||!x.analisis)return;const n=x.analisis.niveles||[],i=n.findIndex(z=>z.id===el.dataset.n),j=i+d;
-  if(i<0||j<0||j>=n.length)return;const t=n[i];n[i]=n[j];n[j]=t;await pregSaveA(x);
+  if(i<0||j<0||j>=n.length)return;const t=n[i];n[i]=n[j];n[j]=t;pyLog('proy',x.id,'Nivel «'+t.nombre+'» movido de posición');await pregSaveA(x);
 }
 async function planSave(m){const nueva=!(S.plan||[]).some(x=>x.id===m.id);if(nueva)S.plan.push(m);try{if(planColl)await anSave(planColl,m);}catch(e){if(nueva)S.plan=S.plan.filter(x=>x.id!==m.id);throw e;}}
 function planH(m,txt){m.hist=(m.hist||[]).concat([{t:Date.now(),uid:myId,nom:planMe(),txt:txt}]);}

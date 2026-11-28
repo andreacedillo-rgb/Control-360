@@ -263,3 +263,5 @@ El Auditor tiene pestañas «Mis requisiciones» y «Nueva requisición» (Clave
 - **Biblioteca:** «Guardar en la Biblioteca» guarda la vista del cancel y su tarjeta; cualquier arquitecto puede verla y usarla en un nivel de su proyecto.
 - Requisito: re-ejecutar `supabase/migrations/012_plan_obra.sql` en el MISMO proyecto de Supabase que usa Vercel (después de 009–011; incluye la colección `proy_mat`). Subir también la carpeta `configurador/`.
 - **Administración:** puede sustituir o eliminar el comprobante de pago (partidas, abonos y reposiciones) con motivo obligatorio e historial.
+- **Historial y comentarios (Proyectos):** tarjeta del cancel, proyecto, materiales y Biblioteca registran cada movimiento (fecha, persona, rol, detalle) y permiten comentarios. Se guardan como registros nuevos (`k:'log'` y `k:'com'`) en la colección `proy_mat`; no modifican registros existentes y no requieren migración nueva.
+- La tarjeta del cancel se descarga en **Excel y PDF** (se generan en el navegador; no escriben nada en Supabase).
