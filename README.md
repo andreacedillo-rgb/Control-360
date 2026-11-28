@@ -257,5 +257,9 @@ Menú **Plan de obra** para Residente (captura), Auditor y Dirección (consulta;
 ## Requisiciones de Auditores
 El Auditor tiene pestañas «Mis requisiciones» y «Nueva requisición» (Clave, Descripción, Acabado, Medida, Proveedor, Concepto(s) destino y Porcentaje de pedido; si es menor a 100% exige justificación). Va directo a Compras (cotiza, modifica, devuelve al Auditor) y Compras la libera a Dirección. Re-ejecute `supabase/migrations/012_plan_obra.sql`.
 
-## Nota de esta entrega
-Esta versión **no incluye el perfil «Proyectos»** (análisis de proyectos, Configurador, reportes PDF/Excel y dashboard de costos); se entregará aparte. Sigue vigente `012_plan_obra.sql` (Plan de obra), que debe ejecutarse en el MISMO proyecto de Supabase que usa Vercel, después de 009–011.
+## Proyectos — Tarjeta de precios unitarios, Materiales y Biblioteca
+- Perfil **Proyectos** (menú: Proyectos · Materiales · Biblioteca). Cada cancel diseñado en el Configurador abre una **tarjeta de precios unitarios** tipo Excel (Vidrio, Aluminio, Herrajes, Otros, Mano de obra, factores y Total de Pieza). Las cantidades se capturan a mano; los porcentajes (consumo, mando, herramienta, indirectos, equipo, fianzas, utilidad) son editables.
+- **Materiales:** catálogo compartido por todos los usuarios de Proyectos; no se repiten código ni nombre (sin distinguir mayúsculas/acentos). Los precios de la tarjeta salen siempre del catálogo.
+- **Biblioteca:** «Guardar en la Biblioteca» guarda la vista del cancel y su tarjeta; cualquier arquitecto puede verla y usarla en un nivel de su proyecto.
+- Requisito: re-ejecutar `supabase/migrations/012_plan_obra.sql` en el MISMO proyecto de Supabase que usa Vercel (después de 009–011; incluye la colección `proy_mat`). Subir también la carpeta `configurador/`.
+- **Administración:** puede sustituir o eliminar el comprobante de pago (partidas, abonos y reposiciones) con motivo obligatorio e historial.
