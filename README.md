@@ -265,3 +265,16 @@ El Auditor tiene pestañas «Mis requisiciones» y «Nueva requisición» (Clave
 - **Administración:** puede sustituir o eliminar el comprobante de pago (partidas, abonos y reposiciones) con motivo obligatorio e historial.
 - **Historial y comentarios (Proyectos):** tarjeta del cancel, proyecto, materiales y Biblioteca registran cada movimiento (fecha, persona, rol, detalle) y permiten comentarios. Se guardan como registros nuevos (`k:'log'` y `k:'com'`) en la colección `proy_mat`; no modifican registros existentes y no requieren migración nueva.
 - La tarjeta del cancel se descarga en **Excel y PDF** (se generan en el navegador; no escriben nada en Supabase).
+
+## Otras soluciones (anclajes, postes, herrajes…)
+- En cada proyecto con cotización iniciada: tarjeta **Otras soluciones** → «+ Agregar solución». Se sube el plano (PDF o imagen; del PDF se toma la 1.ª página y se recorta el margen en blanco), se capturan piezas, cotas y notas (editable) y se descarga la **lámina PDF** con el estilo de CONTROL 360.
+- «Guardar en Biblioteca» crea una copia en la sección **OTRAS SOLUCIONES** de la pestaña Biblioteca; cualquier usuario de Proyectos puede verla, descargarla y «Usar en un proyecto».
+- Todo se guarda como registros nuevos (`k:'sol'` y `k:'solb'`) en la colección `proy_mat`; no hay migraciones nuevas ni cambia nada existente. El plano se guarda dentro del registro (imagen JPEG reducida). Historial y comentarios incluidos.
+
+## Cambios recientes (todos aditivos; sin migraciones nuevas)
+- **Simulaciones** por proyecto (cambiar material / % de precio; solo en pantalla, no guarda nada).
+- **IVA en materiales** (campo opcional `iva`; los materiales existentes quedan sin IVA y sus precios no cambian).
+- **Fecha de entrega** del proyecto (campo opcional `entrega`; obligatoria solo al registrar proyectos nuevos).
+- **Reporte completo del proyecto** en PDF y Excel (vistas de cancels, insumos, precios, materiales consolidados, historial).
+- **Otras soluciones** + **Memorias de cálculo obligatorias** (Vidrio, Aluminio, Anclaje), con sección OTRAS SOLUCIONES en la Biblioteca.
+- Nuevos tipos de registro en la colección `proy_mat`: `sol`, `solb`, `mem` (además de `mat`, `fam`, `bib`, `log`, `com`). Ningún registro existente se modifica salvo cuando alguien lo edita.
