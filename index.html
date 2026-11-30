@@ -288,6 +288,8 @@ button.tm-n:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(16,24,40
 .kv div b{font-variant-numeric:tabular-nums}
 .note{border-radius:10px;padding:10px 14px;font-size:13.5px}
 .note.warn{background:var(--warn-soft);color:var(--warn)}
+.note.bad{background:var(--bad-soft);color:var(--bad)}
+.card.req.canc{border-left:4px solid var(--bad);background:var(--bad-soft)}
 .note.info{background:var(--info-soft);color:var(--info)}
 .selbar{position:sticky;bottom:0;background:var(--surface);border:1px solid var(--accent);border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:var(--shadow);z-index:5}
 .selbar b{margin-right:auto}
@@ -500,7 +502,7 @@ const paqM=l=>(l&&l.paq&&Number(l.paq.monto)>0)?Number(l.paq.monto):0;
 const PAQ_LIM=1000;
 const lt=l=>r2((Number(l.cant)||0)*(Number(l.pu)||0)+paqM(l));
 const reqTotal=r=>r2(sum(L(r).map(l=>l.total)));
-const reqAut=r=>r2(sum(L(r).filter(l=>l.auth==='autorizada').map(l=>l.total)));
+const reqAut=r=>r2(sum(L(r).filter(l=>l.auth==='autorizada'&&!l.cancel).map(l=>l.total)));
 const abonado=l=>l.abonos&&l.abonos.length?r2(sum(l.abonos.map(a=>a.monto))):(l.pago==='pagado'?r2(l.total):0);
 const saldo=l=>l.pago==='pagado'?0:r2(Math.max(0,(Number(l.total)||0)-(l.abonos?abonado(l):0)));
 const reqPag=r=>r2(sum(L(r).map(l=>l.pago==='pagado'?l.total:(l.abonos?abonado(l):0))));
@@ -508,6 +510,7 @@ const key=(r,l)=>r.id+'|'+l.id;
 function allLines(fn){const o=[];V().forEach(r=>L(r).forEach(l=>{if(fn(l,r))o.push({r:r,l:l});}));return o;}
 function statusOf(r){
   const ls=L(r);
+  if(r.cancel)return['Cancelada','bad'];
   if(r.estado==='elaboracion')return['En elaboración','mute'];
   if(r.estado==='auditoria')return['En revisión de Auditoría','info'];
   if(r.estado!=='devuelta'&&L(r).some(l=>l.provExc&&l.provExc.estado==='pendiente'))return['Pendiente de autorización de excepción por '+excWho(r),'warn'];
@@ -541,15 +544,15 @@ async function loadNames(ids){
 const nm=id=>S.names[id]||'Usuario';
 
 /* elegibilidad de partidas por rol */
-const llegOk=(r,l)=>S.role==='compras'&&!!r&&!!l&&r.estado!=='borrador'&&l.auth!=='rechazada'&&(!l.recibido||recFalta(l)>1e-9);
+const llegOk=(r,l)=>S.role==='compras'&&!!r&&!!l&&!l.cancel&&r.estado!=='borrador'&&l.auth!=='rechazada'&&(!l.recibido||recFalta(l)>1e-9);
 const llegFecha=(r,l)=>(l.oc&&l.oc!=='NA')?l.oc.fecha:((l.entrega&&l.entrega.fecha)||r.fechaReq||'');
 const llegObj=l=>(l.oc&&l.oc!=='NA')?l.oc:l.entrega;
-const elegCompras=l=>l.auth==='autorizada'&&!l.oc&&!l.bodega&&excOk(l);
+const elegCompras=l=>l.auth==='autorizada'&&!l.cancel&&!l.oc&&!l.bodega&&excOk(l);
 const recQ=l=>l.recibido?Number(l.recibido.cant)||0:0;
 const recFalta=l=>Math.max(0,r2(Number(l.cant)-recQ(l)));
-const elegRecep=l=>l.auth==='autorizada'&&!l.adm&&l.oc&&recFalta(l)>1e-9&&excOk(l);
-const elegPagar=l=>l.auth==='autorizada'&&l.oc&&l.pago==='pendiente'&&excOk(l)&&!l.cubRep;
-const elegCred=l=>l.pago==='credito';
+const elegRecep=l=>l.auth==='autorizada'&&!l.cancel&&!l.adm&&l.oc&&recFalta(l)>1e-9&&excOk(l);
+const elegPagar=l=>l.auth==='autorizada'&&!l.cancel&&l.oc&&l.pago==='pendiente'&&excOk(l)&&!l.cubRep;
+const elegCred=l=>l.pago==='credito'&&!l.cancel;
 function eligibleFor(l){
   if(S.role==='compras')return elegCompras(l)||elegRecep(l);
   if(S.role==='administracion')return elegPagar(l)||elegCred(l);
@@ -656,7 +659,7 @@ function statsHtml(){
     h=st('Por autorizar',V().filter(r=>(r.estado==='direccion'||r.estado==='resuelta')&&L(r).some(l=>l.auth==='pendiente')).length,p.length+' partidas')+st('Monto pendiente',money(sum(p.map(x=>x.l.total))),'por autorizar')+st('Autorizado',money(sum(V().map(reqAut))),'acumulado');
   }else{
     const pg=allLines(elegPagar),cr=allLines(elegCred);
-    const espera=allLines(l=>l.auth==='autorizada'&&!l.oc&&!l.bodega).length;
+    const espera=allLines(l=>l.auth==='autorizada'&&!l.cancel&&!l.oc&&!l.bodega).length;
     h=st('Por revisar',V().filter(r=>r.estado==='administracion').length,'gastos dirigidos a Administración')+st('Por pagar',money(sum(pg.map(x=>x.l.total))),pg.length+' partidas con OC resuelta')+st('Saldo a crédito',money(sum(cr.map(x=>saldo(x.l)))),cr.length+' partidas')+st('Pagado',money(sum(V().map(reqPag))),'acumulado')+(espera?st('Esperan OC',espera,'Compras aún no define OC'):'');
   }
   return '<div class="stats">'+h+'</div>';
@@ -740,9 +743,9 @@ function reqList(list,eTitle,eMsg,withNew){
 function reqCard(r){
   const s=statusOf(r),ls=L(r);
   const aut=ls.filter(l=>l.auth==='autorizada').length;
-  return '<button class="card req" data-act="open" data-id="'+r.id+'">'+
+  return '<button class="card req'+(r.cancel?' canc':'')+'" data-act="open" data-id="'+r.id+'">'+
    '<div class="req-top"><span class="folio">'+esc(r.folio)+'</span>'+pill(s[0],s[1])+'</div>'+
-   '<div class="req-title">'+esc(r.obra||'Sin obra')+'</div>'+
+   '<div class="req-title">'+esc(r.obra||'Sin obra')+'</div>'+(r.cancel?'<div class="req-meta" style="color:var(--bad)"><b>Cancelada:</b> '+esc(r.cancel.motivo||'')+'</div>':'')+
    '<div class="req-meta">Dirigido a '+esc(r.destino?DEST[r.destino]:(r.estado==='elaboracion'?'(sin definir)':'Compras'))+' · Solicita '+esc(r.solicitante||'—')+' · requiere el '+fdate(r.fechaReq)+'</div>'+
    '<div class="req-amt"><b>'+money(reqTotal(r))+'</b><small>'+ls.length+' partida'+(ls.length===1?'':'s')+(aut?' · '+aut+' autorizada'+(aut===1?'':'s'):'')+'</small></div>'+
   '</button>';
@@ -770,6 +773,7 @@ function creditoHtml(){
   return head+lineTable(cr,'No hay partidas a crédito','Al enviar una partida a crédito, aparece aquí. Después se liquida con abonos de cualquier monto y su comprobante.',false,true);
 }
 function lineChips(l,compact){
+  if(l.cancel)return '<div class="chips">'+pill('Cancelada','bad')+'</div>';
   let h='';
   if(l.auth==='pendiente')h+=pill('Pendiente por autorizar','warn');
   else if(l.auth==='rechazada')h+=pill('Rechazada','bad');
@@ -928,7 +932,7 @@ function provDetail(l,scope,i){
   }
   if(l.provId&&l.provSnap){
     const s=l.provSnap;
-    return '<div class="pcard"><b>'+esc(s.razon)+'</b> · RFC '+esc(s.rfc)+'<div class="muted">'+(S.role==='residente'?'Datos fiscales y bancarios vinculados al proveedor registrado.':'Titular: '+esc(s.titular)+' · '+esc(s.banco)+' · CLABE '+esc(s.clabe))+'</div></div>';
+    const _pc=provById(l.provId);return '<div class="pcard"><b>'+esc(s.razon)+'</b> · RFC '+esc(s.rfc)+(_pc&&_pc.credito===true?' '+pill('Proveedor a crédito','warn'):'')+'<div class="muted">'+(S.role==='residente'?'Datos fiscales y bancarios vinculados al proveedor registrado.':'Titular: '+esc(s.titular)+' · '+esc(s.banco)+' · CLABE '+esc(s.clabe))+'</div></div>';
   }
   return '';
 }
@@ -957,6 +961,8 @@ function provErr(l,i,legacyOk){
   return n+'seleccione un proveedor activo del catálogo o PROVEEDOR CON EXCEPCIÓN.';
 }
 const excOk=l=>!l.provExc||l.provExc.estado==='autorizada';
+/* proveedor a crédito: al autorizarse la partida pasa sola a Crédito (solo hacia adelante; no toca partidas ya existentes) */
+function autoCred(l){const pv=l&&l.provId&&!l.bodega?provById(l.provId):null;if(pv&&pv.credito===true&&l.pago==='pendiente'){l.pago='credito';l.creditoDesde=todayISO();l.creditoAuto=true;lh(l,'Pasó automáticamente a crédito: proveedor a crédito'+(pv.diasCred?' ('+pv.diasCred+' días)':''));return true;}return false;}
 const excRole=r=>destOf(r)==='administracion'?'administracion':(r.origen==='compras'?'direccion':'compras');
 const excWho=r=>ROLES[excRole(r)];
 const excCan=(r,l)=>S.role===excRole(r)&&!!l.provExc&&l.provExc.estado==='pendiente'&&r.estado!=='devuelta'&&r.estado!=='elaboracion'&&r.estado!=='auditoria';
@@ -1001,20 +1007,21 @@ function provBody(){
   const ps=provFiltered();
   if(!ps.length)return '<div class="empty"><b>'+(S.provs.length?'Sin resultados':'Aún no hay proveedores registrados')+'</b><p>'+(S.provs.length?'Ajuste la búsqueda o los filtros.':(canCreateProv()?'Registre el primero con “Nuevo proveedor”. Después podrá elegirlo en las requisiciones.':'Compras y Administración registran los proveedores.'))+'</p></div>';
   return '<div class="muted" style="font-size:13px;margin:4px 2px">'+ps.length+' de '+S.provs.length+' proveedor(es)</div><div class="tw"><table><thead><tr><th>Alias</th><th>Razón social</th><th>RFC</th><th>Institución</th><th>Registró</th><th>Estatus</th><th class="num">Partidas</th><th></th></tr></thead><tbody>'+
-   ps.map(p=>'<tr><td><b>'+esc(p.alias)+'</b></td><td>'+esc(p.razon)+'</td><td class="mono">'+esc(p.rfc)+'</td><td>'+esc(p.banco)+'</td><td>'+esc(ROLES[p.depto]||p.depto)+'</td><td>'+pill(p.activo?'Activo':'Inactivo',p.activo?'ok':'mute')+'</td><td class="num">'+provLinks(p).length+'</td><td><button class="btn sm" data-act="provver" data-id="'+p.id+'">Ver expediente</button></td></tr>').join('')+'</tbody></table></div>';
+   ps.map(p=>'<tr><td><b>'+esc(p.alias)+'</b>'+(p.credito===true?' '+pill('Crédito','warn'):'')+'</td><td>'+esc(p.razon)+'</td><td class="mono">'+esc(p.rfc)+'</td><td>'+esc(p.banco)+'</td><td>'+esc(ROLES[p.depto]||p.depto)+'</td><td>'+pill(p.activo?'Activo':'Inactivo',p.activo?'ok':'mute')+'</td><td class="num">'+provLinks(p).length+'</td><td><button class="btn sm" data-act="provver" data-id="'+p.id+'">Ver expediente</button></td></tr>').join('')+'</tbody></table></div>';
 }
 function provFormHtml(p){
-  const v=p||{razon:'',alias:'',rfc:'',titular:'',banco:'',clabe:'',activo:true};
+  const v=p||{razon:'',alias:'',rfc:'',titular:'',banco:'',clabe:'',activo:true};const cr=v.credito===true;
   const f=(id,lab,val,extra)=>'<div class="f"><label for="'+id+'">'+lab+' <i>*</i></label><input id="'+id+'" value="'+esc(val)+'" autocomplete="off" '+(extra||'')+'></div>';
   return '<div class="grid">'+f('pv-razon','Razón social o nombre fiscal',v.razon)+f('pv-alias','Alias o nombre comercial',v.alias)+f('pv-rfc','RFC (de la constancia)',v.rfc,'style="text-transform:uppercase" maxlength="13"')+
    '<div class="f"><label for="pv-act">Estatus</label><select id="pv-act"><option value="1"'+(v.activo?' selected':'')+'>Activo</option><option value="0"'+(v.activo?'':' selected')+'>Inactivo</option></select></div>'+
    f('pv-titular','Titular de la cuenta bancaria',v.titular)+f('pv-banco','Institución bancaria',v.banco)+f('pv-clabe','CLABE interbancaria (18 dígitos)',v.clabe,'inputmode="numeric" maxlength="22"')+'</div>'+
+   '<div class="grid"><div class="f"><label for="pv-cred">Condición de pago</label><select id="pv-cred"><option value="0"'+(cr?'':' selected')+'>Contado (se paga contra OC)</option><option value="1"'+(cr?' selected':'')+'>Proveedor a crédito</option></select><span class="muted" style="font-size:12.5px">Si es a crédito, sus partidas pasan automáticamente a la sección Crédito de Administración en cuanto Dirección las autoriza.</span></div><div class="f"><label for="pv-dias">Días de crédito (opcional)</label><input id="pv-dias" type="number" min="0" max="365" step="1" inputmode="numeric" value="'+esc(v.diasCred||'')+'" placeholder="Ej. 30" autocomplete="off"></div></div>'+
    '<div class="f"><label for="pv-csf">Constancia de Situación Fiscal (PDF o imagen) '+(p&&p.csf?'':'<i>*</i>')+'</label><input id="pv-csf" type="file" accept=".pdf,.png,.jpg,.jpeg">'+(p&&p.csf?'<span class="muted" style="font-size:13px">Actual: '+esc(p.csf.name)+'. Adjunte otro archivo solo si desea reemplazarla.</span>':'')+'</div>'+
    '<div class="f"><label for="pv-bdoc">Documento bancario (carátula o estado de cuenta, opcional)</label><input id="pv-bdoc" type="file" accept=".pdf,.png,.jpg,.jpeg">'+(p&&p.bdoc?'<span class="muted" style="font-size:13px">Actual: '+esc(p.bdoc.name)+'.</span>':'')+'</div>';
 }
 async function provSubmit(root,p){
   const g=id=>root.querySelector('#'+id);
-  const v={razon:g('pv-razon').value.trim(),alias:g('pv-alias').value.trim(),rfc:g('pv-rfc').value.toUpperCase().replace(/\s+/g,''),titular:g('pv-titular').value.trim(),banco:g('pv-banco').value.trim(),clabe:g('pv-clabe').value.replace(/[\s-]/g,''),activo:g('pv-act').value==='1'};
+  const v={razon:g('pv-razon').value.trim(),alias:g('pv-alias').value.trim(),rfc:g('pv-rfc').value.toUpperCase().replace(/\s+/g,''),titular:g('pv-titular').value.trim(),banco:g('pv-banco').value.trim(),clabe:g('pv-clabe').value.replace(/[\s-]/g,''),activo:g('pv-act').value==='1',credito:g('pv-cred').value==='1',diasCred:(g('pv-cred').value==='1'&&g('pv-dias').value.trim()!==''&&Number(g('pv-dias').value)>=0)?Math.round(Number(g('pv-dias').value)):''};
   if(!v.razon)return 'Capture la razón social o nombre fiscal.';
   if(!v.alias)return 'Capture el alias o nombre comercial.';
   if(!v.rfc)return 'Capture el RFC del proveedor.';
@@ -1031,7 +1038,7 @@ async function provSubmit(root,p){
   const upC=csf?await uploadFile(csf):null,upB=bdoc?await uploadFile(bdoc):null;
   if(!p){
     const n=Object.assign({id:rid(),csf:upC,bdoc:upB||null,depto:S.role,uid:myId,creado:Date.now(),hist:[]},v);
-    ph(n,'Creó el proveedor “'+v.alias+'” (RFC '+v.rfc+')'+(v.activo?'':' como Inactivo')+'; adjuntó la Constancia de Situación Fiscal'+(upB?' y documento bancario':''),'alta');
+    ph(n,'Creó el proveedor “'+v.alias+'” (RFC '+v.rfc+')'+(v.activo?'':' como Inactivo')+'; adjuntó la Constancia de Situación Fiscal'+(upB?' y documento bancario':'')+(v.credito?'; lo marcó como proveedor a crédito'+(v.diasCred!==''?' ('+v.diasCred+' días)':''):''),'alta');
     await saveProv(n);return true;
   }
   if(!canEditProv(p))return 'Solo el departamento que registró al proveedor puede editarlo.';
@@ -1045,6 +1052,7 @@ async function provSubmit(root,p){
   if(ch.length){ph(n,'Modificó datos generales — '+ch.join('; '),'edicion');changed=true;}
   if(bank.length){ph(n,'Cambio de datos bancarios: '+bank.join('; '),'banco');changed=true;}
   if(p.activo!==v.activo){ph(n,'Cambió el estatus de '+(p.activo?'Activo':'Inactivo')+' a '+(v.activo?'Activo':'Inactivo'),'estatus');changed=true;}
+  if((p.credito===true)!==v.credito||(v.credito&&String(p.diasCred||'')!==String(v.diasCred))){ph(n,v.credito?'Marcó al proveedor como a crédito'+(v.diasCred!==''?' ('+v.diasCred+' días)':'')+': sus partidas autorizadas pasarán automáticamente a Crédito':'Quitó la condición de proveedor a crédito: sus partidas vuelven a pagarse contra OC','credito');changed=true;}
   if(upC){ph(n,'Actualizó la Constancia de Situación Fiscal ('+upC.name+')','doc');n.csf=upC;changed=true;}
   if(upB){ph(n,'Actualizó el documento bancario ('+upB.name+')','doc');n.bdoc=upB;changed=true;}
   if(!changed)return true;
@@ -1056,6 +1064,7 @@ function provExp(p){
   const ln=provLinks(p);
   const tot=r2(sum(ln.map(x=>x.l.total))),pag=r2(sum(ln.map(x=>x.l.pago==='pagado'?x.l.total:abonado(x.l))));
   let h='<div class="kv"><div><span>Razón social</span><b>'+esc(p.razon)+'</b></div><div><span>Alias</span><b>'+esc(p.alias)+'</b></div><div><span>RFC</span><b class="mono">'+esc(p.rfc)+'</b></div><div><span>Estatus</span><b>'+(p.activo?'Activo':'Inactivo')+'</b></div></div>'+
+   '<div class="kv"><div><span>Condición de pago</span><b>'+(p.credito===true?'Proveedor a crédito'+(p.diasCred?' · '+esc(p.diasCred)+' días':''):'Contado')+'</b></div></div>'+
    '<div class="kv"><div><span>Titular de la cuenta</span><b>'+esc(p.titular)+'</b></div><div><span>Institución</span><b>'+esc(p.banco)+'</b></div><div><span>CLABE</span><b class="mono">'+esc(p.clabe)+'</b></div></div>'+
    '<div class="kv"><div><span>Registrado por</span><b>'+esc(ROLES[p.depto]||p.depto)+' · '+esc(nm(p.uid))+'</b></div><div><span>Fecha de creación</span><b>'+fstamp(p.creado)+'</b></div></div>'+
    '<div class="card" style="padding:10px 12px"><b>Expediente digital</b><div style="margin-top:6px">Constancia de Situación Fiscal: '+(p.csf?fileLink(p.csf):'<span class="muted">sin archivo</span>')+'</div><div>Documento bancario: '+(p.bdoc?fileLink(p.bdoc):'<span class="muted">sin archivo</span>')+'</div></div>';
@@ -1442,7 +1451,7 @@ function applyAccess(force){
   else if(!ROLES[rec.perfil])auth='denied';
   else{auth='ok';role=rec.perfil;}
   if((auth==='denied'||auth==='inactive')&&!S.denNotified){S.denNotified=true;nPush([{ev:'acceso_denegado',prio:'critica',mod:'Sistemas',titulo:auth==='denied'?'Intento de acceso sin autorización':'Intento de acceso con cuenta desactivada',desc:S.myEmail||'correo no identificado',ref:{k:'usr'},roles:['sistemas']}]);}
-  const needFull=(auth==='owner')||(auth==='ok'&&role==='sistemas'),needUsers=needFull||(auth==='ok'&&(role==='auditor'||TAR_ASIGNA.indexOf(String((rec&&rec.email)||S.myEmail||'').toLowerCase())>=0));
+  const needFull=(auth==='owner')||(auth==='ok'&&role==='sistemas'),needUsers=needFull||(auth==='ok'&&(role==='auditor'||role==='compras'||TAR_ASIGNA.indexOf(String((rec&&rec.email)||S.myEmail||'').toLowerCase())>=0));
   if(needUsers!==S.usersFull){S.usersFull=needUsers;subUsers(needUsers);subBit(needFull);}
   const sig=[auth,role,rec?(rec.sesionV||0):0,rec?rec.perfil:''].join('|');
   if(sig!==S.accessSig||force){
@@ -2226,6 +2235,7 @@ function drawerHtml(r){
   h+='<div class="kv"><div><span>Dirigido a</span><b>'+esc(DEST[destOf(r)])+'</b></div><div><span>Registró</span><b>'+esc(nm(r.creatorId))+'</b></div><div><span>Enviada</span><b>'+(r.enviado?fstamp(r.enviado):'—')+'</b></div>'+rv('auditor','Validó Auditoría')+rv('compras','Revisó Compras')+rv('administracion','Revisó Administración')+rv('direccion','Decidió Dirección')+(r.autT?'<div><span>Autorizada</span><b>'+fstamp(r.autT)+'</b></div>':'')+'</div>';
   h+='<div class="kv"><div><span>Solicita</span><b>'+esc(r.solicitante||'—')+'</b></div><div><span>Fecha de solicitud</span><b>'+fdate(r.fechaSol)+'</b></div><div><span>Requiere el material</span><b>'+fdate(r.fechaReq)+'</b></div><div><span>Total solicitado</span><b>'+money(reqTotal(r))+'</b></div><div><span>Autorizado</span><b>'+money(reqAut(r))+'</b></div><div><span>Pagado</span><b>'+money(reqPag(r))+'</b></div></div>';
   if(r.estado==='devuelta'){h+='<div class="note warn"><b>Devuelta por '+esc(r.devPor||'Compras')+'.</b> '+esc(r.devolucion||'')+(L(r).some(l=>l.obs)?'<ul style="margin:8px 0 0;padding-left:18px">'+L(r).filter(l=>l.obs).map(l=>'<li><b>'+esc(l.clave||l.concepto)+'</b>'+(l.obs.rech?' (rechazada por Auditoría)':'')+': '+esc(l.obs.txt)+'</li>').join('')+'</ul>':'')+'</div>';}
+  if(r.cancel){const c=r.cancel;h+='<div class="note bad"><b>Requisición cancelada</b> por '+esc(c.rol||'Compras')+(c.nombre?' · '+esc(c.nombre):'')+' el '+fstamp(c.t)+'.<br><b>Motivo:</b> '+esc(c.motivo||'')+'</div>';}
   h+=topActions(r);
   h+=drawerLines(r);
   h+=selBar();
@@ -2237,14 +2247,28 @@ function drawerHtml(r){
      '<div class="row" style="margin:8px 0 12px"><button class="btn sm" data-act="coment" data-id="'+r.id+'">Publicar comentario</button></div>'+histHtml(r)+'</div>';
   return h+'</div>';
 }
+/* cancelación de requisiciones autorizadas (solo Compras). Solo agrega r.cancel y l.cancel; no borra nada. */
+function cancelBloq(r){
+  const ls=L(r);
+  if(ls.some(l=>l.pago==='pagado'||(l.abonos&&l.abonos.length)))return 'Ya tiene pagos o abonos registrados. Solicite a Administración revisar el pago antes de cancelar.';
+  if(ls.some(l=>l.recibido))return 'Ya tiene material recibido. No puede cancelarse; registre la devolución con el proveedor.';
+  return '';
+}
+function cancelBox(r){
+  if(S.role!=='compras'||r.cancel||r.estado==='elaboracion'||!L(r).some(l=>l.auth==='autorizada'))return '';
+  const b=cancelBloq(r);
+  return '<div class="card"><div class="row"><b style="margin-right:auto">Cancelar requisición</b>'+(b?'':'<button class="btn danger" data-act="cancelreq" data-id="'+r.id+'">Cancelar requisición</button>')+'</div><p class="muted" style="margin:8px 0 0;font-size:13px">'+(b?esc(b):'Úsela cuando el solicitante se equivocó o ya no necesita lo autorizado. La requisición no se borra: queda visible en rojo como Cancelada, con el motivo, y sus partidas dejan de pasar a OC, recepción y pago.')+'</p></div>';
+}
 function topActions(r){
   const R=S.role;let h='';
   if(R==='residente'&&r.estado==='elaboracion'&&isMine(r))h='<div class="card"><div class="row"><b style="margin-right:auto">Esta solicitud está en elaboración</b><button class="btn primary" data-act="editborrador" data-id="'+r.id+'">Continuar y enviar</button></div></div>';
   if(okReview(r))h='<div class="card"><div class="row"><b style="margin-right:auto">Revisión de '+ROLES[R]+'</b><button class="btn danger" data-act="devolver" data-id="'+r.id+'">Devolver al '+solicLbl(r)+'</button><button class="btn primary" data-act="liberar" data-id="'+r.id+'">Liberar a Dirección</button></div><p class="muted" style="margin:8px 0 0;font-size:13px">Puede editar partidas si algo no cuadra. Para devolver debe escribir la justificación.'+(R==='administracion'?' Los gastos de Administración pasan directo a Dirección, sin intervención de Compras.':'')+'</p></div>';
   if((R==='residente'||(R==='auditor'&&r.origen==='auditor')||(R==='compras'&&r.origen==='compras'))&&r.estado==='devuelta'&&isMine(r))h='<div class="card"><div class="row"><b style="margin-right:auto">Corrija las partidas y reenvíe</b><button class="btn primary" data-act="reenviar" data-id="'+r.id+'">Reenviar a '+DEST[destOf(r)]+'</button></div></div>';
-  if(R==='direccion'&&(r.estado==='direccion'||r.estado==='resuelta')&&L(r).some(l=>l.auth==='pendiente'))h='<div class="card"><div class="row"><b style="margin-right:auto">Decisión de Dirección</b><button class="btn danger" data-act="rechall" data-id="'+r.id+'">Rechazar todo lo pendiente</button><button class="btn ok" data-act="autall" data-id="'+r.id+'">Autorizar todo lo pendiente</button></div><p class="muted" style="margin:8px 0 0;font-size:13px">Autorice o rechace partida por partida. Lo que no decida queda como Pendiente por autorizar en esta misma requisición.</p></div>';
+  if(R==='direccion'&&!r.cancel&&(r.estado==='direccion'||r.estado==='resuelta')&&L(r).some(l=>l.auth==='pendiente'))h='<div class="card"><div class="row"><b style="margin-right:auto">Decisión de Dirección</b><button class="btn danger" data-act="rechall" data-id="'+r.id+'">Rechazar todo lo pendiente</button><button class="btn ok" data-act="autall" data-id="'+r.id+'">Autorizar todo lo pendiente</button></div><p class="muted" style="margin:8px 0 0;font-size:13px">Autorice o rechace partida por partida. Lo que no decida queda como Pendiente por autorizar en esta misma requisición.</p></div>';
   if(okAudit(r)){const pn=L(r).filter(l=>l.auth==='pendiente').length;h='<div class="card"><div class="row"><b style="margin-right:auto">Revisión de Auditoría</b><button class="btn danger" data-act="audrechall" data-id="'+r.id+'">Rechazar toda la requisición</button><button class="btn danger" data-act="devolver" data-id="'+r.id+'">Devolver al residente</button><button class="btn primary" data-act="audliberar" data-id="'+r.id+'"'+(pn?'':' disabled')+'>Liberar a '+(r.origen==='compras'?'Dirección':'Compras')+'</button></div><p class="muted" style="margin:8px 0 0;font-size:13px">Valide conceptos, cantidades y justificación. Puede rechazar partidas específicas en la tabla, rechazar toda la requisición o devolverla al residente para que corrija. No cotiza ni edita.</p></div>';}
   if(okReview(r)&&!okAudit(r)&&excPend(r).length){h=h.replace('<button class="btn primary" data-act="liberar"','<button class="btn primary" disabled title="Hay una excepción de proveedor sin autorizar" data-act="liberar"')+'<div class="note warn"><b>No puede liberarse todavía.</b> Hay '+excPend(r).length+' partida(s) con proveedor con excepción sin autorizar: autorícela o recházela en la partida antes de liberar.</div>';}
+  if(r.cancel)h='';
+  h+=cancelBox(r);
   return h;
 }
 function drawerLines(r){
@@ -2277,7 +2301,7 @@ function pdfBody(){
   else{
     h+='<div class="row"><button class="btn sm" data-act="pdfall">Seleccionar todo lo mostrado</button><button class="btn sm" data-act="pdfnone">Quitar selección</button><span class="muted" style="font-size:13px">'+sel.size+' seleccionados · mostrando '+items.length+' · suma mostrada '+money(sum(items.map(i=>i.total)))+'</span></div>'+
      '<div class="tw" style="max-height:420px;overflow-y:auto"><table><tbody>'+items.map(it=>'<tr><td style="width:36px"><input type="checkbox" aria-label="Seleccionar '+esc(it.label)+'" data-act="pdfsel" data-k="'+esc(it.k)+'"'+(sel.has(it.k)?' checked':'')+'></td><td><b>'+esc(it.label)+'</b><div class="sub">'+esc(it.sub)+'</div></td><td class="num">'+money(it.total)+'</td></tr>').join('')+'</tbody></table></div>'+
-     '<div class="row"><button class="btn primary" data-act="pdfdl"'+(sel.size?'':' disabled')+'>Descargar PDF ('+sel.size+')</button></div>';
+     '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="pdfprev"'+(sel.size?'':' disabled')+'>Vista previa ('+sel.size+')</button><button class="btn primary" data-act="pdfdl"'+(sel.size?'':' disabled')+'>Descargar PDF ('+sel.size+')</button></div>';
   }
   return h+'<div id="pdf-err" class="err" role="alert"></div>';
 }
@@ -2494,9 +2518,9 @@ function crBody(){
   const shown=D.rows.filter(r=>sel.has(r.k)).length;
   const tt=D.tot>=0?sum(D.rows.map(r=>r.cells[D.tot])):null;
   let h='<div class="row"><button class="btn sm" data-act="crall">Seleccionar todo lo mostrado</button><button class="btn sm" data-act="crnone">Quitar selección</button><span class="muted" style="font-size:13px">'+shown+' seleccionados · mostrando '+D.rows.length+(tt!==null?' · suma mostrada '+money(tt):'')+'</span></div>'+
-   '<div class="tw" style="max-height:380px;overflow-y:auto"><table><tbody>'+D.rows.slice(0,500).map(r=>{const l=crLabel(D,r);return '<tr><td style="width:36px"><input type="checkbox" aria-label="Seleccionar '+esc(l.a)+'" data-act="crsel" data-k="'+esc(r.k)+'"'+(sel.has(r.k)?' checked':'')+'></td><td><b>'+esc(l.a)+'</b><div class="sub">'+esc(l.b)+'</div></td><td class="num">'+(D.tot>=0?money(r.cells[D.tot]):'')+'</td></tr>';}).join('')+'</tbody></table></div>'+
+   '<div class="tw" style="max-height:380px;overflow-y:auto"><table><tbody>'+D.rows.slice(0,500).map(r=>{const l=crLabel(D,r);return '<tr><td style="width:36px"><input type="checkbox" aria-label="Seleccionar '+esc(l.a)+'" data-act="crsel" data-k="'+esc(r.k)+'"'+(sel.has(r.k)?' checked':'')+'></td><td><b>'+esc(l.a)+'</b><div class="sub">'+esc(l.b)+'</div></td><td class="num">'+(D.tot>=0?money(r.cells[D.tot]):'')+'</td><td style="width:1%;white-space:nowrap">'+(c.tipo==='oc'?'<button class="btn sm" data-act="ocnota" data-k="'+esc(r.k)+'">Notas ('+ocNotas(r.k).length+')</button> ':'')+'<button class="btn sm" data-act="crprev1" data-k="'+esc(r.k)+'">Vista previa</button></td></tr>';}).join('')+'</tbody></table></div>'+
    (D.rows.length>500?'<p class="muted" style="margin:0;font-size:13px">Se muestran los primeros 500; use los filtros o descargue «todo lo mostrado» para incluir todos.</p>':'')+
-   '<div class="row"><button class="btn primary" data-act="crpdf"'+(shown?'':' disabled')+'>PDF de la selección ('+shown+')</button><button class="btn primary" data-act="crxlsx"'+(shown?'':' disabled')+'>Excel de la selección ('+shown+')</button>'+
+   '<div class="row"><button class="btn" data-act="crprev"'+(shown?'':' disabled')+'>Vista previa de la selección ('+shown+')</button><button class="btn primary" data-act="crpdf"'+(shown?'':' disabled')+'>PDF de la selección ('+shown+')</button><button class="btn primary" data-act="crxlsx"'+(shown?'':' disabled')+'>Excel de la selección ('+shown+')</button>'+
    '<button class="btn" data-act="crpdfall">PDF de todo lo mostrado ('+D.rows.length+')</button><button class="btn" data-act="crxlsxall">Excel de todo lo mostrado ('+D.rows.length+')</button>'+
    ((c.tipo==='req'||c.tipo==='oc')?'<button class="btn" data-act="crdoc"'+(shown?'':' disabled')+'>PDF documento completo ('+(c.tipo==='req'?'una hoja por requisición':'una hoja por OC')+')</button>':'')+'</div>'+
    '<div id="cr-err" class="err" role="alert"></div>';
@@ -2529,6 +2553,28 @@ function crXlsx(sets){
   });
   X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([['Concepto','Valor'],['Reporte',sets.map(d=>d.title).join(', ')],['Filtros',sets.length===1?crFiltTxt():'Sin filtros (todo lo visible para su perfil)'],['Generado por',nm(myId)+' ('+ROLES[S.role]+')'],['Generado',fstamp(Date.now())]]),'Resumen');
   return X.write(wb,{bookType:'xlsx',type:'array'});
+}
+
+/* ===== Vista previa de PDF (modal con las páginas renderizadas; no descarga ni guarda nada) ===== */
+async function pvShow(title,buf){
+  modal({title:'Vista previa · '+title,ok:'Cerrar',noCancel:true,wide:true,noFocus:true,html:'<div id="pv-box" style="max-height:72vh;overflow:auto;background:#e9ecef;padding:10px;border-radius:8px"><div class="muted" style="padding:20px;text-align:center">Preparando vista previa…</div></div><p class="muted" style="margin:8px 0 0;font-size:12.5px">Así se verá el PDF. Para guardarlo use los botones de descarga.</p>',onOk:()=>true});
+  const box=$('pv-box');
+  try{
+    const L=await solPdfJs(),pdf=await L.getDocument({data:new Uint8Array(buf)}).promise,n=Math.min(pdf.numPages,40);box.innerHTML='';
+    for(let i=1;i<=n;i++){const pg=await pdf.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(2,1100/v0.width)});
+      const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);c.style.cssText='max-width:100%;height:auto;display:block;margin:0 auto 10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)';
+      await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;box.appendChild(c);}
+    if(pdf.numPages>n){const m=document.createElement('div');m.className='muted';m.style.textAlign='center';m.textContent='Se muestran las primeras '+n+' de '+pdf.numPages+' páginas.';box.appendChild(m);}
+  }catch(e2){const u=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}));box.innerHTML='<iframe src="'+u+'" style="width:100%;height:68vh;border:0;background:#fff" title="Vista previa del PDF"></iframe>';}
+}
+async function crPrev(keysIn){
+  const err=$('cr-err');if(err)err.textContent='';
+  try{const c=S.cr,D=crFiltered(c.tipo),keys=new Set(keysIn||D.rows.map(r=>r.k).filter(k=>(c.sel[c.tipo]||new Set()).has(k)));
+    if(!keys.size){if(err)err.textContent='Seleccione al menos un registro.';return;}
+    const ids=[myId];V().forEach(r=>{ids.push(r.creatorId);Object.values(r.revision||{}).forEach(x=>ids.push(x.uid));});await loadNames(ids);
+    let doc;if(c.tipo==='req'||c.tipo==='oc')doc=pdfBuild(c.tipo,keys);else{D.rows=D.rows.filter(r=>keys.has(r.k));doc=crPdf([D],crFiltTxt());}
+    await pvShow((CR_TIPOS.find(x=>x[0]===c.tipo)||[0,c.tipo])[1]+(keys.size===1?'':' ('+keys.size+')'),doc.output('arraybuffer'));
+  }catch(e){const x=$('cr-err');if(x)x.textContent='No se pudo generar la vista previa: '+((e&&e.message)||e);}
 }
 function crPdf(sets,filt){
   const J=window.jspdf&&window.jspdf.jsPDF;if(!J)throw new Error('No se cargó el generador de PDF. Recargue la página.');
@@ -2685,6 +2731,10 @@ function pdfFoot(doc){
   const n=doc.getNumberOfPages(),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
   for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(110,120,125);doc.text('Pagina '+i+' de '+n,W-14,H-8,{align:'right'});doc.text('Grupo Catraar - CONTROL 360',14,H-8);}
 }
+
+/* ===== Notas / comentarios de la OC — registros nuevos k:'ocnota' en la colección existente «documentos» (sin migraciones); no se ligan a ninguna requisición ===== */
+const ocNotas=f=>(S.docs||[]).filter(d=>d.k==='ocnota'&&d.oc===f).sort((a,b)=>(a.t||0)-(b.t||0));
+const ocNotaPuede=()=>S.role==='compras'||S.role==='administracion';
 function pdfBuild(tipo,keys){
   const J=window.jspdf&&window.jspdf.jsPDF;if(!J)throw new Error('No se cargó el generador de PDF. Revise su conexión y recargue la página.');
   const doc=new J({orientation:(tipo==='pag'||tipo==='par')?'landscape':'portrait',unit:'mm',format:'letter'});
@@ -2729,6 +2779,8 @@ function pdfBuild(tipo,keys){
       if(y+20+fq.length*9>doc.internal.pageSize.getHeight()-70){doc.addPage();y=20;}
       y=tbl(y,['Requisición','Realizó la requisición','Autorizó'],fq);
       const H=doc.internal.pageSize.getHeight(),W=doc.internal.pageSize.getWidth();
+      const nts=ocNotas(g.folio);
+      if(nts.length){if(y+24+nts.length*9>H-62){doc.addPage();y=20;}doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(20,35,43);doc.text('Notas',14,y+6);y=tbl(y+9,['Fecha','Persona','Nota'],nts.map(n=>[fstamp(n.t),n.autor||'',n.txt]),{0:{cellWidth:34},1:{cellWidth:40}});y+=4;}
       if(y>H-62){doc.addPage();y=20;}
       doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(20,35,43);doc.text(g.ubic?'Ubicación de entrega:':'Ubicación de entrega (escribir a mano):',14,y);
       doc.setDrawColor(120,135,142);doc.setLineWidth(.3);
@@ -2762,7 +2814,7 @@ function pdfBuild(tipo,keys){
 function csvCell(v){v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function csvOf(head,rows){rows=rows.filter(r=>qOk(r.join(' ')));return '\uFEFF'+[head].concat(rows).map(r=>r.map(csvCell).join(',')).join('\r\n');}
 function inRange(d,from,to){if(!from&&!to)return true;if(!d)return false;return(!from||d>=from)&&(!to||d<=to);}
-function pagoTxt(l){return l.auth!=='autorizada'?'':l.pago==='pagado'?'Pagado':l.pago==='credito'?'Crédito':'Pendiente de pago';}
+function pagoTxt(l){return l.auth!=='autorizada'?'':l.cancel?'Cancelada':l.pago==='pagado'?'Pagado':l.pago==='credito'?'Crédito':'Pendiente de pago';}
 function buildReport(k,from,to){
   const out=[];
   if(k==='req'){
@@ -2806,7 +2858,7 @@ function lineActions(r,l){
   if(S.role==='direccion'&&(r.estado==='direccion'||r.estado==='resuelta')){
     if(l.auth==='pendiente'&&!excOk(l))h+='';
     else if(l.auth==='pendiente')h+='<button class="btn sm ok" data-act="aut" data-id="'+r.id+'" data-l="'+l.id+'">Autorizar</button><button class="btn sm danger" data-act="rech" data-id="'+r.id+'" data-l="'+l.id+'">Rechazar</button>';
-    else if(!l.oc&&l.pago==='pendiente')h+='<button class="btn sm" data-act="revert" data-id="'+r.id+'" data-l="'+l.id+'">Deshacer</button>';
+    else if(!l.oc&&(l.pago==='pendiente'||(l.creditoAuto&&l.pago==='credito'&&!(l.abonos&&l.abonos.length))))h+='<button class="btn sm" data-act="revert" data-id="'+r.id+'" data-l="'+l.id+'">Deshacer</button>';
   }
   return h;
 }
@@ -3280,14 +3332,14 @@ const A={
   },
 
   /* dirección */
-  aut(el){const r=reqById(el.dataset.id),l=L(r).find(x=>x.id===el.dataset.l);if(!excOk(l)){toast('Primero debe autorizarse la excepción del proveedor.');return;}l.auth='autorizada';l.motivo='';l.autT=Date.now();l.autUid=myId;l.paqAut=paqM(l);lh(l,'Autorizada por '+money(l.total)+' ('+l.cant+' '+(l.unidad||'')+')');afterDecision(r);hist(r,'autorizó la partida '+l.clave+' por '+money(l.total));save(r);},
+  aut(el){const r=reqById(el.dataset.id),l=L(r).find(x=>x.id===el.dataset.l);if(r.cancel){toast('La requisición está cancelada.');return;}if(!excOk(l)){toast('Primero debe autorizarse la excepción del proveedor.');return;}l.auth='autorizada';l.motivo='';l.autT=Date.now();l.autUid=myId;l.paqAut=paqM(l);lh(l,'Autorizada por '+money(l.total)+' ('+l.cant+' '+(l.unidad||'')+')');const _ac=autoCred(l);afterDecision(r);hist(r,'autorizó la partida '+l.clave+' por '+money(l.total)+(_ac?' (pasó a crédito: proveedor a crédito)':''));save(r);},
   rech(el){
     const r=reqById(el.dataset.id),l=L(r).find(x=>x.id===el.dataset.l);
     modal({title:'Rechazar partida '+l.clave,html:'<div class="f"><label for="m-txt">Motivo (opcional)</label><textarea id="m-txt"></textarea></div>',ok:'Rechazar',onOk:async root=>{
       l.auth='rechazada';l.motivo=root.querySelector('#m-txt').value.trim();lh(l,'Rechazada'+(l.motivo?': '+l.motivo:''));afterDecision(r);hist(r,'rechazó la partida '+l.clave+(l.motivo?': '+l.motivo:''));await save(r);return true;}});
   },
-  revert(el){const r=reqById(el.dataset.id),l=L(r).find(x=>x.id===el.dataset.l);l.auth='pendiente';l.motivo='';delete l.autT;delete l.autUid;lh(l,'Regresada a pendiente por autorizar');hist(r,'regresó la partida '+l.clave+' a pendiente por autorizar');save(r);},
-  autall(el){const r=reqById(el.dataset.id);const p=L(r).filter(l=>l.auth==='pendiente'&&excOk(l));p.forEach(l=>{l.auth='autorizada';l.autT=Date.now();l.autUid=myId;l.paqAut=paqM(l);lh(l,'Autorizada por '+money(l.total)+' ('+l.cant+' '+(l.unidad||'')+')');});afterDecision(r);hist(r,'autorizó '+p.length+' partida(s) pendientes');save(r);},
+  revert(el){const r=reqById(el.dataset.id),l=L(r).find(x=>x.id===el.dataset.l);if(l.creditoAuto&&!(l.abonos&&l.abonos.length)){l.pago='pendiente';delete l.creditoDesde;delete l.creditoAuto;}l.auth='pendiente';l.motivo='';delete l.autT;delete l.autUid;lh(l,'Regresada a pendiente por autorizar');hist(r,'regresó la partida '+l.clave+' a pendiente por autorizar');save(r);},
+  autall(el){const r=reqById(el.dataset.id);if(r.cancel){toast('La requisición está cancelada.');return;}const p=L(r).filter(l=>l.auth==='pendiente'&&excOk(l));let _nc=0;p.forEach(l=>{l.auth='autorizada';l.autT=Date.now();l.autUid=myId;l.paqAut=paqM(l);lh(l,'Autorizada por '+money(l.total)+' ('+l.cant+' '+(l.unidad||'')+')');if(autoCred(l))_nc++;});afterDecision(r);hist(r,'autorizó '+p.length+' partida(s) pendientes'+(_nc?' ('+_nc+' pasó a crédito por proveedor a crédito)':''));save(r);},
   rechall(el){
     const r=reqById(el.dataset.id);
     modal({title:'Rechazar todo lo pendiente',html:'<div class="f"><label for="m-txt">Motivo (opcional)</label><textarea id="m-txt"></textarea></div>',ok:'Rechazar',onOk:async root=>{
@@ -3478,6 +3530,22 @@ const A={
       Object.assign(l.provExc,{estado:'rechazada',decT:Date.now(),decUid:myId,obs:o});
       lh(l,'Excepción de proveedor rechazada ('+l.provExc.nombre+'): '+o);hist(r,'rechazó la excepción del proveedor “'+l.provExc.nombre+'” (partida '+l.clave+'): '+o);
       if(r.estado==='compras'||r.estado==='administracion'||r.estado==='direccion'){r.estado='devuelta';r.devolucion='Excepción de proveedor rechazada por '+ROLES[S.role]+' ('+l.provExc.nombre+'): '+o;r.devPor=ROLES[S.role];}
+      await save(r);return true;}});
+  },
+
+  /* cancelar requisición autorizada (Compras) */
+  cancelreq(el){
+    const r=reqById(el.dataset.id);if(!r||S.role!=='compras'||r.cancel)return;
+    const b=cancelBloq(r);if(b){toast(b);return;}
+    const ocs=[...new Set(L(r).filter(l=>l.oc&&l.oc!=='NA'&&l.oc.folio).map(l=>l.oc.folio))];
+    modal({title:'Cancelar requisición '+r.folio,html:'<p style="margin:0">La requisición quedará visible en rojo como <b>Cancelada</b> y no podrá generar OC, recibirse ni pagarse.</p>'+(ocs.length?'<div class="note warn" style="margin-top:8px"><b>Ya tiene OC:</b> '+esc(ocs.join(', '))+'. Avise al proveedor de la cancelación.</div>':'')+'<div class="f"><label for="m-cmot">Motivo de la cancelación <i>*</i></label><textarea id="m-cmot" maxlength="500" placeholder="Ej. El residente se equivocó de material y solicitó lo correcto en otra requisición"></textarea></div>',ok:'Sí, cancelar requisición',onOk:async root=>{
+      const t=root.querySelector('#m-cmot').value.trim();if(t.length<5)return 'Escriba el motivo de la cancelación.';
+      if(r.cancel)return 'La requisición ya estaba cancelada.';
+      const b2=cancelBloq(r);if(b2)return b2;
+      r.cancel={t:Date.now(),uid:myId,rol:ROLES[S.role],nombre:pyName()||'',motivo:t};
+      L(r).forEach(l=>{if(l.cancel)return;l.cancel=true;if(l.creditoAuto||l.pago==='credito'){l.pago='pendiente';delete l.creditoDesde;delete l.creditoAuto;}lh(l,'Cancelada por Compras: '+t);});
+      if(r.estado==='direccion')r.estado='resuelta';
+      mark(r,'compras');hist(r,'canceló la requisición: '+t,'cancelacion');
       await save(r);return true;}});
   },
 
@@ -3747,6 +3815,8 @@ Object.assign(A,{
   crpdf(){return crRun('pdf','sel');},crxlsx(){return crRun('xlsx','sel');},
   crpdfall(){return crRun('pdf','all');},crxlsxall(){return crRun('xlsx','all');},
   crfullx(){return crRun('xlsx','full');},crfullp(){return crRun('pdf','full');},
+  crprev(){crPrev();},
+  crprev1(el){crPrev(new Set([el.dataset.k]));},
   async crdoc(){
     const err=$('cr-err');if(err)err.textContent='';
     try{const c=S.cr,keys=new Set(crFiltered(c.tipo).rows.map(r=>r.k).filter(k=>(c.sel[c.tipo]||new Set()).has(k)));
@@ -4700,7 +4770,7 @@ const TAR_ASIGNA=['julio.estrada@catraar.com'];
 const asigUsers=()=>S.mode==='local'?DEMO_USERS:(S.users||[]).filter(u=>u.activo);
 const curId=()=>S.viewAs?S.viewAs.id:(S.me&&S.me.id)||'';
 const curEmail=()=>String(S.viewAs?S.viewAs.email:(S.myEmail||'')).toLowerCase();
-const tarAdm=()=>S.role==='auditor'||TAR_ASIGNA.indexOf(curEmail())>=0;
+const tarAdm=()=>S.role==='auditor'||S.role==='compras'||TAR_ASIGNA.indexOf(curEmail())>=0;
 function tabsOf(r){let b=TABS[r]||[];if(!tarAdm())return b;const has=b.some(t=>t[0]==='tareas');if(has)return b.map(t=>t[0]==='tareas'?['tareas','Tareas (asignar)']:t);const i=b.findIndex(t=>t[0]==='tareasm');const x=['tareas','Tareas (asignar)'];return i<0?b.concat([x]):b.slice(0,i).concat([x]).concat(b.slice(i));}
 function roleOptsHtml(){
   const us=asigUsers().slice().sort((a,b)=>String(a.nombre||a.email).localeCompare(String(b.nombre||b.email),'es'));
@@ -5706,6 +5776,17 @@ Object.assign(A,{
     if(!(S.preg||[]).length){modal({title:'Usar en un proyecto',ok:'Entendido',noCancel:true,html:'<p style="margin:0">Primero registre un proyecto.</p>',onOk:()=>true});return;}
     modal({title:'Usar «'+s.nombre+'»',ok:'Agregar al proyecto',html:'<div class="f"><label for="su-p">Proyecto</label><select id="su-p">'+(S.preg||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc((x.folio||'')+' · '+x.nombre)+'</option>').join('')+'</select></div>',
       onOk:async root=>{const x=(S.preg||[]).find(y=>y.id===root.querySelector('#su-p').value);if(!x)return 'Seleccione un proyecto.';const c=Object.assign({},s,{id:rid(),k:'sol',pid:x.id,creado:Date.now(),uid:myId,autor:pyName(),desde:s.id});try{await matSave(c);}catch(e){return 'No se pudo guardar: '+((e&&e.message)||e);}pyLog('sol',c.id,'Solución traída de la Biblioteca: '+c.nombre,x.id);pyLog('solb',s.id,'Usada en el proyecto «'+x.nombre+'»');pyLog('proy',x.id,'Solución agregada desde la Biblioteca: '+c.nombre);toast('Solución agregada a '+x.nombre+'.');render();return true;}});}
+});
+Object.assign(A,{
+  ocnota(el){const f=el.dataset.k,l=ocNotas(f),w=ocNotaPuede();
+    modal({title:'Notas · '+f,ok:w?'Agregar nota':'Cerrar',noCancel:!w,wide:true,html:
+      '<p class="muted" style="margin:0 0 8px;font-size:13px">Las notas se imprimen en el PDF de la orden de compra.</p>'+
+      (l.length?'<div style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-bottom:10px">'+l.map(n=>'<div style="padding:8px 10px;border-bottom:1px solid var(--line)"><div class="muted" style="font-size:12px">'+esc(fstamp(n.t))+' · <b>'+esc(n.autor||'')+'</b>'+(n.rol?' ('+esc(n.rol)+')':'')+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(n.txt)+'</div></div>').join('')+'</div>':'<p style="margin:0 0 10px">Aún no hay notas en esta OC.</p>')+
+      (w?'<div class="f"><label for="on-t">Nueva nota</label><textarea id="on-t" rows="3" maxlength="800" placeholder="Ej. Entregar en almacén, confirmar fecha con el proveedor…"></textarea></div>':'<p class="muted" style="margin:0;font-size:13px">Solo Compras y Administración pueden agregar notas.</p>'),
+      onOk:async root=>{if(!w)return true;const t=((root.querySelector('#on-t')||{}).value||'').trim();if(!t)return 'Escriba la nota.';
+        const d={id:rid(),k:'ocnota',oc:f,txt:t,t:Date.now(),uid:myId,autor:pyName()||ROLES[S.role]||'',rol:ROLES[S.role]||''};
+        try{await docSave(d);}catch(e){return 'No se pudo guardar la nota: '+((e&&e.message)||e);}
+        toast('Nota agregada a '+f+'.');render();return true;}});}
 });
 function caCurCT(){for(const x of (S.preg||[]))for(const v of ((x.analisis||{}).niveles||[]))for(const k of (v.cancels||[]))if(k.id===S.pregCa)return {x:x,v:v,k:k};return null;}
 

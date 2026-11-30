@@ -278,3 +278,9 @@ El Auditor tiene pestañas «Mis requisiciones» y «Nueva requisición» (Clave
 - **Reporte completo del proyecto** en PDF y Excel (vistas de cancels, insumos, precios, materiales consolidados, historial).
 - **Otras soluciones** + **Memorias de cálculo obligatorias** (Vidrio, Aluminio, Anclaje), con sección OTRAS SOLUCIONES en la Biblioteca.
 - Nuevos tipos de registro en la colección `proy_mat`: `sol`, `solb`, `mem` (además de `mat`, `fam`, `bib`, `log`, `com`). Ningún registro existente se modifica salvo cuando alguien lo edita.
+
+### Novedades de Compras y proveedores (todas aditivas)
+- **Proveedor a crédito:** en el expediente del proveedor se elige «Contado» o «Proveedor a crédito» (y días opcionales). Las partidas de ese proveedor pasan solas a Crédito en cuanto Dirección las autoriza. Solo agrega los campos `credito` y `diasCred` al proveedor.
+- **Cancelar requisición (Compras):** una requisición autorizada se cancela con motivo obligatorio; queda visible en rojo como «Cancelada». No se borra nada; solo agrega `cancel` a la requisición y a sus partidas. No se puede cancelar si ya tiene pagos, abonos o material recibido.
+- **Vista previa de reportes y notas de OC:** en Centro de reportes → Órdenes de compra se ve la vista previa del PDF y se agregan notas que se imprimen en la OC (colección `documentos`, `k:'ocnota'`).
+- **Compras asigna tareas:** el perfil Compras ve «Tareas (asignar)». Requiere ejecutar `supabase/migrations/013_compras_asigna_tareas.sql` (solo reemplaza la función de permisos; no toca datos).
