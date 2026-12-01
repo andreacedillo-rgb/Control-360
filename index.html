@@ -289,7 +289,7 @@ button.tm-n:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(16,24,40
 .note{border-radius:10px;padding:10px 14px;font-size:13.5px}
 .note.warn{background:var(--warn-soft);color:var(--warn)}
 .home{display:flex;flex-direction:column;align-items:center;gap:10px}
-.home-fr{width:100%;aspect-ratio:16/9;max-height:calc(100vh - var(--topH,60px) - 90px);border:0;border-radius:14px;background:#efeae0;box-shadow:0 2px 14px rgba(0,0,0,.08)}
+.home-fr{width:min(100%,calc((100vh - var(--topH,60px) - 90px)*16/9),1000px);aspect-ratio:16/9;height:auto;border:0;border-radius:14px;background:#efeae0;box-shadow:0 2px 14px rgba(0,0,0,.08)}
 .home-t{margin:0;font-size:13.5px}
 .note.bad{background:var(--bad-soft);color:var(--bad)}
 .card.req.canc{border-left:4px solid var(--bad);background:var(--bad-soft)}
