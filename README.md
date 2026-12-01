@@ -284,3 +284,7 @@ El Auditor tiene pestañas «Mis requisiciones» y «Nueva requisición» (Clave
 - **Cancelar requisición (Compras):** una requisición autorizada se cancela con motivo obligatorio; queda visible en rojo como «Cancelada». No se borra nada; solo agrega `cancel` a la requisición y a sus partidas. No se puede cancelar si ya tiene pagos, abonos o material recibido.
 - **Vista previa de reportes y notas de OC:** en Centro de reportes → Órdenes de compra se ve la vista previa del PDF y se agregan notas que se imprimen en la OC (colección `documentos`, `k:'ocnota'`).
 - **Compras asigna tareas:** el perfil Compras ve «Tareas (asignar)». Requiere ejecutar `supabase/migrations/013_compras_asigna_tareas.sql` (solo reemplaza la función de permisos; no toca datos).
+
+### Inicio y unidad de medida
+- **Pantalla de inicio (todas las cuentas):** al entrar, y mientras no se elija una sección, se muestra la felicitación de Navidad (carpeta `felicitacion/`, archivo independiente; no toca datos). El botón «Inicio» del menú o el nombre CONTROL 360 regresan a ella. Hay que subir la carpeta `felicitacion/` junto con `index.html`.
+- **Unidad de medida obligatoria en requisiciones nuevas:** lista desplegable (con opción «Otra»); se muestra junto a la cantidad en pantalla y en los PDF. Las requisiciones anteriores no se modifican.
