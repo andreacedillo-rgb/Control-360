@@ -1555,11 +1555,12 @@ const canSis=()=>S.role==='sistemas';
 
 
 /* ───────── eliminar registros (Sistemas) ───────── */
-const DEP_TIPOS=[['req','Requisiciones'],['oc','Órdenes de compra'],['prov','Proveedores'],['nom','Nóminas'],['rep','Reposiciones'],['emp','Empleados'],['aud','Reportes de auditoría'],['plan','Plan de obra · Metas'],['tar','Tareas asignadas'],['alt','Altas y bajas'],['anu','Anuncios'],['proy','Obras / proyectos']];
+const DEP_TIPOS=[['req','Requisiciones'],['lin','Partidas de requisiciones'],['oc','Órdenes de compra'],['prov','Proveedores'],['nom','Nóminas'],['rep','Reposiciones'],['emp','Empleados'],['aud','Reportes de auditoría'],['plan','Plan de obra · Metas'],['tar','Tareas asignadas'],['alt','Altas y bajas'],['anu','Anuncios'],['proy','Obras / proyectos']];
 S.dep={tipo:'req',q:'',sel:new Set()};
 function depItems(){
   const t=S.dep.tipo,q=normQ(S.dep.q||'').trim();let out=[];
   if(t==='req')out=S.reqs.map(r=>({id:r.id,a:r.folio||'',b:r.obra||'—',c:fdate(r.fechaSol),d:(statusOf(r)||[''])[0]+' · '+money(sum(L(r).map(l=>Number(l.total)||0)))}));
+  else if(t==='lin'){S.reqs.forEach(r=>L(r).forEach(l=>{const est=l.pago==='pagado'?'Pagada':(l.abonos&&l.abonos.length)?'Con abonos':l.pago==='credito'?'A crédito':(l.oc&&l.oc!=='NA'?'OC '+l.oc.folio:(l.auth==='rechazada'?'Rechazada':l.auth==='autorizada'?'Autorizada':'Pendiente'));out.push({id:r.id+'|'+l.id,a:(r.folio||'')+(l.clave?' · '+l.clave:''),b:(r.obra||'—')+' · '+(l.concepto||''),c:(l.cant||0)+(l.unidad?' '+l.unidad:'')+' × '+money(l.pu),d:money(l.total)+' · '+est});}));}
   else if(t==='oc'){const m={};S.reqs.forEach(r=>L(r).forEach(l=>{if(l.oc&&l.oc!=='NA'&&l.oc.folio){const o=m[l.oc.folio]=m[l.oc.folio]||{id:l.oc.folio,a:l.oc.folio,b:new Set(),c:fdate(l.oc.fecha),n:0,pag:0};o.b.add(r.obra||'—');o.n++;if(l.pago==='pagado'||(l.abonos&&l.abonos.length)||l.pago==='credito')o.pag++;}}));
     out=Object.values(m).map(o=>({id:o.id,a:o.a,b:[...o.b].join(', '),c:o.c,d:o.n+' partida(s)'+(o.pag?' · con pagos':'')}));}
   else if(t==='prov')out=S.provs.map(p=>({id:p.id,a:p.alias||p.razon||'',b:p.rfc||'',c:ROLES[p.depto]||'',d:p.activo?'Activo':'Inactivo'}));
@@ -1586,15 +1587,23 @@ function depBody(){
   const all=items.length&&items.every(x=>S.dep.sel.has(x.id));
   if(!items.length)return '<div class="empty"><b>No hay registros</b><p>No se encontraron registros de este tipo.</p></div>';
   return '<div class="row" style="margin:10px 0"><button class="btn danger" data-act="depdel"'+(S.dep.sel.size?'':' disabled')+'>Eliminar seleccionados ('+S.dep.sel.size+')</button><span class="muted" style="font-size:13px">'+items.length+' registro(s)</span></div>'+
-   '<div class="tw"><table><thead><tr><th><input type="checkbox" id="dep-all" aria-label="Seleccionar todos"'+(all?' checked':'')+'></th><th>Registro</th><th>Detalle</th><th>Fecha / periodo</th><th>Estatus</th></tr></thead><tbody>'+
-   items.map(x=>'<tr><td><input type="checkbox" data-act="depsel" data-k="'+esc(x.id)+'" aria-label="Seleccionar '+esc(x.a)+'"'+(S.dep.sel.has(x.id)?' checked':'')+'></td><td class="mono">'+esc(x.a)+'</td><td>'+esc(x.b)+'</td><td>'+esc(x.c)+'</td><td>'+esc(x.d)+'</td></tr>').join('')+'</tbody></table></div>';
+   '<div class="tw"><table><thead><tr><th><input type="checkbox" id="dep-all" aria-label="Seleccionar todos"'+(all?' checked':'')+'></th><th>Registro</th><th>Detalle</th><th>'+(S.dep.tipo==='lin'?'Cantidad × P. unitario':'Fecha / periodo')+'</th><th>'+(S.dep.tipo==='lin'?'Total · estatus':'Estatus')+'</th>'+(S.dep.tipo==='lin'?'<th></th>':'')+'</tr></thead><tbody>'+
+   items.map(x=>'<tr><td><input type="checkbox" data-act="depsel" data-k="'+esc(x.id)+'" aria-label="Seleccionar '+esc(x.a)+'"'+(S.dep.sel.has(x.id)?' checked':'')+'></td><td class="mono">'+esc(x.a)+'</td><td>'+esc(x.b)+'</td><td>'+esc(x.c)+'</td><td>'+esc(x.d)+'</td>'+(S.dep.tipo==='lin'?'<td><button class="btn sm" data-act="depedit" data-k="'+esc(x.id)+'">Editar</button></td>':'')+'</tr>').join('')+'</tbody></table></div>';
 }
 async function depRun(ids){
   const t=S.dep.tipo,items=depItems().filter(x=>ids.indexOf(x.id)>=0),errs=[];let ok=0,skip=[];
   const cm={req:[coll,'reqs'],prov:[provColl,'provs'],nom:[nomColl,'noms'],rep:[repColl,'reps'],emp:[empColl,'emps'],aud:[auditColl,'audit'],plan:[planColl,'plan'],tar:[tarColl,'tareas'],alt:[altasColl,'altas'],anu:[anColl,'anuncios'],proy:[proyColl,'proys']};
   for(const it of items){
     try{
-      if(t==='oc'){
+      if(t==='lin'){
+        const [rid,lid]=it.id.split('|'),r=reqById(rid);
+        if(!r){skip.push(it.a);continue;}
+        if(L(r).length<=1){skip.push(it.a+' (única partida: elimine la requisición completa)');continue;}
+        const ix=L(r).findIndex(l=>l.id===lid);if(ix<0)continue;
+        const l=L(r)[ix];r.lineas.splice(ix,1);
+        hist(r,'Sistemas eliminó la partida «'+(l.concepto||'')+'»'+(l.oc&&l.oc!=='NA'?' (tenía OC '+l.oc.folio+')':''));
+        await save(r);
+      }else if(t==='oc'){
         const touched=[];let bloqueada=false;
         S.reqs.forEach(r=>L(r).forEach(l=>{if(l.oc&&l.oc!=='NA'&&l.oc.folio===it.id&&(l.pago==='pagado'||l.pago==='credito'||(l.abonos&&l.abonos.length)))bloqueada=true;}));
         if(bloqueada){skip.push(it.a);continue;}
@@ -1612,7 +1621,7 @@ async function depRun(ids){
   items.forEach(x=>S.dep.sel.delete(x.id));
   render();
   const m=[];if(ok)m.push(ok+' registro(s) eliminado(s).');
-  if(skip.length)m.push('No se eliminaron por tener pagos o créditos registrados: '+skip.join(', ')+'. Para quitarlas elimine la requisición completa.');
+  if(skip.length)m.push('No se eliminaron: '+skip.join(', ')+(t==='lin'?'.':' (tienen pagos o créditos registrados). Para quitarlas elimine la requisición completa.'));
   if(errs.length)m.push('Errores: '+errs.join(' | '));
   setTimeout(()=>toast(m.join(' ')||'Sin cambios.'),80);
 }
@@ -3401,6 +3410,24 @@ const A={
 
   /* eliminar registros (Sistemas) */
   deptipo(el){if(!canSis())return;S.dep.tipo=el.dataset.k;S.dep.sel=new Set();S.dep.q='';render();},
+  depedit(el){
+    if(!canSis())return;
+    const [rid,lid]=el.dataset.k.split('|'),r=reqById(rid),l=r&&L(r).find(x=>x.id===lid);if(!l)return;
+    const conPago=l.pago==='pagado'||l.pago==='credito'||(l.abonos&&l.abonos.length);
+    modal({title:'Editar partida · '+esc(r.folio||''),html:(conPago||(l.oc&&l.oc!=='NA')?'<div class="muted" style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:#fdf0d5;color:#7a4b00">Esta partida ya tiene '+(conPago?'pagos o crédito':'orden de compra')+'. Si cambia cantidad o precio, revise después la OC y los pagos.</div>':'')+
+     '<div class="grid"><div class="f"><label for="pe-cl">Clave</label><input id="pe-cl" value="'+esc(l.clave||'')+'"></div><div class="f"><label for="pe-un">Unidad</label><input id="pe-un" value="'+esc(l.unidad||'')+'"></div></div>'+
+     '<div class="f"><label for="pe-co">Concepto <i>*</i></label><textarea id="pe-co" rows="2">'+esc(l.concepto||'')+'</textarea></div>'+
+     '<div class="grid"><div class="f"><label for="pe-ca">Cantidad <i>*</i></label><input id="pe-ca" type="number" min="0" step="any" value="'+esc(l.cant)+'"></div><div class="f"><label for="pe-pu">Precio unitario</label><input id="pe-pu" type="number" min="0" step="any" value="'+esc(l.pu||0)+'"></div></div>'+
+     '<div class="f"><label for="pe-pv">Proveedor</label><input id="pe-pv" value="'+esc(l.proveedor||'')+'"></div>',ok:'Guardar cambios',onOk:async root=>{
+      const g=i=>root.querySelector('#'+i).value,co=g('pe-co').trim(),ca=Number(g('pe-ca')),pu=Number(g('pe-pu'))||0;
+      if(!co)return 'Escriba el concepto.';if(!(ca>0))return 'La cantidad debe ser mayor a cero.';
+      const ant=(l.concepto||'')+' · '+l.cant+' × '+money(l.pu);
+      l.clave=g('pe-cl').trim();l.unidad=g('pe-un').trim();l.concepto=co;l.cant=ca;l.pu=pu;l.proveedor=g('pe-pv').trim();l.total=lt(l);
+      hist(r,'Sistemas editó la partida (antes: '+ant+')');
+      await save(r);
+      bitWrite({accion:'editar',usuarioId:'',userNom:r.folio||'',txt:'Editó partida de '+(r.folio||'')+': '+co});
+      render();return true;}});
+  },
   depdel(){
     if(!canSis()||!S.dep.sel.size)return;
     const ids=[...S.dep.sel],tn=(DEP_TIPOS.find(x=>x[0]===S.dep.tipo)||[])[1];
