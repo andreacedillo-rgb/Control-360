@@ -456,7 +456,7 @@ const TABS={
   proyectos:[['inicio','Proyectos'],['materiales','Materiales'],['biblioteca','Biblioteca']],
   sistemas:[['usuarios','Usuarios y permisos'],['depurar','Eliminar registros'],['anuncios','Anuncios'],['bitacora','Bitácora de seguridad'],['tareasm','Tareas asignadas'],['notif','Notificaciones']],
   residente:[['mis','Mis gastos'],['nueva','Nuevo gasto'],['repos','Reposiciones'],['nom','Nómina'],['altas','Altas de personal'],['cal','Calendario'],['rep','Reportes'],['tareasm','Tareas asignadas'],['plan','Plan de obra'],['herr_vanos','Levantamiento de vanos'],['notif','Notificaciones']],
-  auditor:[['revisar','Por auditar'],['mis','Mis requisiciones'],['nueva','Nueva requisición'],['todas','Todas'],['cal','Calendario'],['tareas','Tareas (asignar)'],['tareasm','Tareas asignadas'],['plan','Plan de obra'],['rep','Reportes'],['notif','Notificaciones']],
+  auditor:[['revisar','Por auditar'],['mis','Mis requisiciones'],['nueva','Nueva requisición'],['todas','Todas'],['repos','Reposiciones'],['cal','Calendario'],['tareas','Tareas (asignar)'],['tareasm','Tareas asignadas'],['plan','Plan de obra'],['rep','Reportes'],['notif','Notificaciones']],
   compras:[['mis','Mis requisiciones'],['nueva','Nueva requisición'],['revisar','Por revisar'],['excep','Excepciones'],['oc','Por generar OC'],['recibir','Por recibir'],['ocs','OC y entregas'],['todas','Todas'],['repos','Reposiciones'],['prov','Proveedores'],['rep','Reportes'],['tareasm','Tareas asignadas'],['notif','Notificaciones']],
   direccion:[['autorizar','Por autorizar'],['nomaut','Nómina'],['altas','Altas y bajas'],['resueltas','Resueltas'],['repos','Reposiciones'],['cal','Calendario'],['todas','Todas'],['prov','Proveedores'],['tareas','Seguimiento de tareas'],['tareasm','Tareas asignadas'],['plan','Plan de obra'],['rep','Reportes'],['notif','Notificaciones']],
   administracion:[['proy','Proyectos'],['revisar','Por revisar'],['excep','Excepciones'],['pagar','Por pagar'],['credito','Crédito'],['pagadas','Pagadas'],['repos','Reposiciones'],['nomina','Nómina'],['emps','Empleados'],['altas','Altas y bajas'],['cal','Calendario'],['prov','Proveedores'],['rep','Reportes'],['tareasm','Tareas asignadas'],['notif','Notificaciones']]
@@ -835,7 +835,8 @@ function audFields(l,i,scope){
 }
 function audFormHtml(){
   const d=S.draft;if(!d.solicitante&&typeof nm==='function'){try{d.solicitante=nm(myId)||'';}catch(e){}}
-  let h='<div class="form"><div class="note"><b>Requisición de Auditoría.</b> Va directo a Compras para cotizar. Compras puede modificar o devolverla, y por último la libera a Dirección.</div><div class="card"><div class="grid">'+
+  const dopt=(v,t)=>'<label class="opt'+((d.destino||'compras')===v?' on':'')+'"><input type="radio" name="dest" value="'+v+'"'+((d.destino||'compras')===v?' checked':'')+'><span><b>'+t+'</b></span></label>';
+  let h='<div class="form"><div class="card"><div class="f"><label>Departamento destinatario <i>*</i></label><div class="dest">'+dopt('compras','Compras')+dopt('administracion','Administración')+'</div></div></div><div class="note"><b>Requisición de Auditoría.</b> Va directo a Compras para cotizar. Compras puede modificar o devolverla, y por último la libera a Dirección.</div><div class="card"><div class="grid">'+
    '<div class="f"><label>Obra o proyecto</label><input data-scope="head" data-f="obra" value="'+esc(d.obra)+'" autocomplete="off"></div>'+
    '<div class="f"><label>Solicitante</label><input data-scope="head" data-f="solicitante" value="'+esc(d.solicitante)+'" autocomplete="off"></div>'+
    '<div class="f"><label>Fecha de solicitud</label><input type="date" data-scope="head" data-f="fechaSol" value="'+esc(d.fechaSol)+'"></div>'+
@@ -877,7 +878,7 @@ function lineFields(l,i,scope){
 function formHtml(){
   if(!S.draft)S.draft=newDraft();
   const d=S.draft;
-  if(S.role==='auditor')return audFormHtml();
+  if(S.role==='auditor'&&d.destino!=='administracion')return audFormHtml();
   const opt=(v,t,dsc)=>'<label class="opt'+(d.destino===v?' on':'')+'"><input type="radio" name="dest" value="'+v+'"'+(d.destino===v?' checked':'')+'><span><b>'+t+'</b></span></label>';
   if(S.role==='compras')d.destino='compras';
   let h='<div class="form">'+(S.role==='compras'?'<div class="note"><b>Requisición de Compras.</b> Se envía a Auditoría, que la valida y la libera a Dirección para su autorización.</div>':'<div class="card"><div class="f"><label>Departamento destinatario <i>*</i></label><div class="dest">'+
@@ -1643,7 +1644,7 @@ function Vp(){
   return S.reps.filter(r=>{
     const mine=repMine(r);
     if(S.role==='residente')return mine;
-    if(S.role==='auditor')return false;
+    if(S.role==='auditor')return mine;
     if(repDraftSt(r))return mine;
     if(S.role==='direccion')return true;
     if(S.role==='compras')return r.destino==='compras'||mine;
@@ -1654,7 +1655,7 @@ const repSendTarget=r=>r.rol==='administracion'?'pend_dir':(r.destino==='compras
 const repEditable=r=>repMine(r)&&(repDraftSt(r)||(r.estado==='devuelta'&&(r.devA==='creador'||(r.devA===S.role&&r.rol===S.role))));
 const repReviewer=r=>(S.role==='compras'||S.role==='administracion')&&S.role===r.destino&&r.rol!=='administracion';
 function repAtender(r){
-  if(S.role==='residente')return repEditable(r);
+  if(S.role==='residente'||S.role==='auditor')return repEditable(r);
   if(S.role==='direccion')return r.estado==='pend_dir';
   if(S.role==='compras')return r.destino==='compras'&&(r.estado==='enviada_compras'||r.estado==='en_revision'||(r.estado==='devuelta'&&r.devA==='compras'));
   if(S.role==='administracion')return (r.destino==='administracion'&&(r.estado==='enviada_admin'||r.estado==='en_revision'||(r.estado==='devuelta'&&r.devA==='administracion')))||r.estado==='autorizada'||r.estado==='programada'||repEditable(r);
@@ -1797,10 +1798,10 @@ function repList(){
   if(q)list=list.filter(r=>q.split(/\s+/).every(w=>normQ([r.folio,r.obra,r.colaborador,r.beneficiario,r.concepto,r.proveedor,r.compRef,r.reqFolio,repEstTxt(r)].join(' ')).indexOf(w)>=0));
   loadNames(list.map(r=>r.creatorId));
   const opt=(v,t)=>'<option value="'+v+'"'+(f===v?' selected':'')+'>'+t+'</option>';
-  let h='<div class="card"><div class="grid" style="align-items:end"><div class="f"><label for="rep-f">Mostrar</label><select id="rep-f" data-repf="1">'+opt('','Todas')+opt('aten',S.role==='residente'?'Por corregir o enviar':'Por atender')+opt('proc','En proceso')+opt('aut','Autorizadas / programadas')+opt('pag','Pagadas')+opt('rech','Rechazadas')+(S.role==='residente'||S.role==='administracion'?opt('borr','Borradores e incompletas'):'')+'</select></div>'+
+  let h='<div class="card"><div class="grid" style="align-items:end"><div class="f"><label for="rep-f">Mostrar</label><select id="rep-f" data-repf="1">'+opt('','Todas')+opt('aten',(S.role==='residente'||S.role==='auditor')?'Por corregir o enviar':'Por atender')+opt('proc','En proceso')+opt('aut','Autorizadas / programadas')+opt('pag','Pagadas')+opt('rech','Rechazadas')+(S.role==='residente'||S.role==='administracion'||S.role==='auditor'?opt('borr','Borradores e incompletas'):'')+'</select></div>'+
    '<div class="f" style="grid-column:span 2"><label for="rep-q">Buscar</label><input id="rep-q" type="search" data-repq="1" value="'+esc(S.rq||'')+'" placeholder="Folio, obra, colaborador, concepto, proveedor, comprobante" autocomplete="off"></div>'+
-   (S.role==='residente'||S.role==='administracion'?'<div class="f"><button class="btn primary" data-act="repnew">Nueva reposición</button></div>':'')+'</div>'+
-   '<p class="muted" style="margin:8px 0 0;font-size:13px">Reembolso de gastos pagados por colaboradores con recursos propios. Ninguna reposición se paga sin comprobante, justificación y autorización de Dirección.'+(S.role==='residente'?' Usted solo ve las reposiciones que usted registró.':'')+'</p></div>';
+   (S.role==='residente'||S.role==='administracion'||S.role==='auditor'?'<div class="f"><button class="btn primary" data-act="repnew">Nueva reposición</button></div>':'')+'</div>'+
+   '<p class="muted" style="margin:8px 0 0;font-size:13px">Reembolso de gastos pagados por colaboradores con recursos propios. Ninguna reposición se paga sin comprobante, justificación y autorización de Dirección.'+((S.role==='residente'||S.role==='auditor')?' Usted solo ve las reposiciones que usted registró.':'')+'</p></div>';
   if(!list.length)return h+'<div class="empty"><b>No hay reposiciones'+(f||q?' con ese filtro':' todavía')+'</b></div>';
   return h+'<div class="tw"><table><thead><tr><th>Folio</th><th>Obra</th><th>Colaborador / beneficiario</th><th>Fecha del gasto</th><th class="num">Importe</th><th>Dirigida a</th><th>Estado</th><th></th></tr></thead><tbody>'+list.map(r=>{const e=REP_EST[r.estado]||[r.estado,'mute'];
     return '<tr><td class="mono">'+esc(r.folio)+'</td><td>'+esc(r.obra||'—')+'</td><td>'+esc(r.colaborador||'—')+(r.beneficiario&&r.beneficiario!==r.colaborador?'<div class="sub">Beneficiario: '+esc(r.beneficiario)+'</div>':'')+'</td><td>'+fdate(r.fechaGasto)+'</td><td class="num">'+money(r.importe)+'</td><td>'+esc(r.rol==='administracion'?'Dirección (directa)':REP_DEST[r.destino]||'—')+'</td><td>'+pill(e[0],e[1])+(repAtender(r)?' <span class="pill t-info">Requiere su atención</span>':'')+'</td><td><button class="btn sm" data-act="repopen" data-id="'+esc(r.id)+'">Abrir</button></td></tr>';}).join('')+'</tbody></table></div>';
@@ -1822,7 +1823,7 @@ function repDetail(r){
   let h='<div class="row"><button class="btn" data-act="repback">← Volver al listado</button></div><div class="card"><div class="row"><div><div class="folio">'+esc(r.folio)+'</div><h3 style="margin:2px 0 6px">'+esc(r.concepto||'Reposición')+'</h3><div class="row">'+pill(e[0],e[1])+(['autorizada','programada','pagada'].indexOf(r.estado)>=0?'<span class="pill t-info">REPOSICIÓN A COLABORADOR</span>':'')+'<span class="muted" style="font-size:13px">Gasto ya pagado por el colaborador y pendiente de reembolso</span></div></div></div>';
   if(r.estado==='devuelta'&&r.devolucion)h+='<div class="note warn" style="margin-top:8px"><b>Devuelta por '+esc(r.devPor||'')+'.</b> '+esc(r.devolucion)+'</div>';
   if(r.estado==='rechazada'&&r.motivo)h+='<div class="note warn" style="margin-top:8px"><b>Rechazada por Dirección.</b> '+esc(r.motivo)+'</div>';
-  const dups=R==='residente'?[]:repDups(r);
+  const dups=(R==='residente'||R==='auditor')?[]:repDups(r);
   if(dups.length)h+='<div class="note warn" style="margin-top:8px"><b>Alerta de posible duplicado</b><ul style="margin:4px 0 0 18px;padding:0">'+dups.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';
   h+='<div class="kv" style="margin-top:10px">'+kv('Registró',esc(nm(r.creatorId))+' ('+esc(ROLES[r.rol]||'')+')')+kv('Colaborador que pagó',esc(r.colaborador||'—'))+kv('Beneficiario',esc(r.beneficiario||'—'))+kv('Obra / proyecto',esc(r.obra||'—'))+kv('Fecha del gasto',fdate(r.fechaGasto))+kv('Fecha de solicitud',r.enviado?fstamp(r.enviado):'—')+kv('Proveedor / establecimiento',esc(r.proveedor||'—'))+kv('Método de pago',esc(r.metodo||'—'))+kv('Dirigida a',esc(r.rol==='administracion'?'Dirección (registro directo de Administración)':REP_DEST[r.destino]||'—'))+kv('Importe solicitado',money(r.importe))+kv('Importe autorizado',r.autImporte!=null?money(r.autImporte):'—')+kv('Autorizada',r.autT?fstamp(r.autT)+' · '+esc(nm(r.autUid)):'—')+kv('Pago programado',r.fechaProg?fdate(r.fechaProg):'—')+kv('Pagada',r.pago?fdate(r.pago.fecha)+' · '+esc(nm(r.pago.uid)):'—')+'</div>';
   h+='<div class="f" style="margin-top:10px"><label>Descripción del producto o servicio</label><div>'+esc(r.descr||'—')+'</div></div><div class="f"><label>Justificación del gasto</label><div style="white-space:pre-wrap">'+esc(r.justificacion||'—')+'</div></div>';
@@ -1990,7 +1991,7 @@ function docNotify(r,d,reemplazo){
 }
 /* ───────── notificaciones ───────── */
 const PRIO={critica:['Crítica','bad',0],alta:['Alta','warn',1],media:['Media','info',2],info:['Informativa','mute',3]};
-const NMODS={auditor:['Requisiciones'],residente:['Requisiciones','Gastos','Nómina','Reposiciones','Plan de obra'],compras:['Requisiciones','Compras','Proveedores','Reposiciones'],administracion:['Requisiciones','Gastos','Nómina','Pagos','Proveedores','Reposiciones','Proyectos'],direccion:['Requisiciones','Gastos','Nómina','Proveedores','Pagos','Reposiciones','Plan de obra'],proyectos:[],sistemas:['Sistemas']};
+const NMODS={auditor:['Requisiciones','Reposiciones'],residente:['Requisiciones','Gastos','Nómina','Reposiciones','Plan de obra'],compras:['Requisiciones','Compras','Proveedores','Reposiciones'],administracion:['Requisiciones','Gastos','Nómina','Pagos','Proveedores','Reposiciones','Proyectos'],direccion:['Requisiciones','Gastos','Nómina','Proveedores','Pagos','Reposiciones','Plan de obra'],proyectos:[],sistemas:['Sistemas']};
 Object.keys(NMODS).forEach(k=>{if(NMODS[k].indexOf('Tareas')<0)NMODS[k].push('Tareas');});
 function nPush(list){
   list.forEach(x=>{
@@ -2954,7 +2955,7 @@ function draftToReq(d,estado){
   const r=ex||{id:rid(),folio:'REQ-'+code(),creatorId:myId,creado:Date.now(),hist:[],revision:{}};
   Object.assign(r,{estado:estado,destino:d.destino||'',obra:(d.obra||'').trim(),solicitante:(d.solicitante||'').trim(),fechaSol:d.fechaSol,fechaReq:d.fechaReq,
     lineas:d.lineas.map(l=>({id:l.id,clave:(l.clave||'').trim(),concepto:(l.concepto||'').trim(),unidad:(l.unidad||'').trim(),cant:Number(l.cant)||0,pu:Number(l.pu)||0,total:lt(l),proveedor:(l.provExc?(l.provExc.nombre||''):(l.proveedor||'')).trim(),provId:l.provId||'',provSnap:l.provSnap||null,provExc:l.provExc?Object.assign({estado:'pendiente'},l.provExc):null,justificacion:(l.justificacion||'').trim(),cot:l.cot||null,auth:'pendiente',oc:adm?'NA':null,adm:adm,pago:'pendiente'}))});
-  if(S.role==='auditor'){r.origen='auditor';r.lineas.forEach((x,i)=>{const q=d.lineas[i];x.acabado=(q.acabado||'').trim();x.medida=(q.medida||'').trim();x.destObra=(q.destObra||'').trim();x.pct=q.pct===''||q.pct==null?'':Number(q.pct);x.pctJust=Number(q.pct)<100?(q.pctJust||'').trim():'';x.unidad=x.medida||'pza';x.cant=Number(q.cant)||0;x.pu=0;x.total=0;x.justificacion='Destino: '+x.destObra+' · Pedido '+x.pct+'%'+(x.pctJust?' · '+x.pctJust:'');});}
+  if(S.role==='auditor'&&!adm){r.origen='auditor';r.lineas.forEach((x,i)=>{const q=d.lineas[i];x.acabado=(q.acabado||'').trim();x.medida=(q.medida||'').trim();x.destObra=(q.destObra||'').trim();x.pct=q.pct===''||q.pct==null?'':Number(q.pct);x.pctJust=Number(q.pct)<100?(q.pctJust||'').trim():'';x.unidad=x.medida||'pza';x.cant=Number(q.cant)||0;x.pu=0;x.total=0;x.justificacion='Destino: '+x.destObra+' · Pedido '+x.pct+'%'+(x.pctJust?' · '+x.pctJust:'');});}
   if(estado!=='elaboracion')r.enviado=Date.now();
   return r;
 }
@@ -3038,7 +3039,7 @@ const A={
   descartar(){S.draft=newDraft();render();},
   enviar(){
     const d=S.draft;let err='';
-    if(S.role==='auditor'){
+    if(S.role==='auditor'&&d.destino!=='administracion'){
       d.lineas.forEach((l,i)=>{if(!err)err=audErr(l,i);});
       if(err){d.err=err;render();return;}
       d.destino='compras';
@@ -3760,12 +3761,12 @@ Object.assign(A,{
 });
 /* ───────── acciones de reposiciones ───────── */
 const repNote=(r,title,label,ok,need,fn)=>{
-  const dups=(S.role==='residente')?[]:repDups(r);
+  const dups=(S.role==='residente'||S.role==='auditor')?[]:repDups(r);
   modal({title:title,html:(dups.length?'<div class="note warn"><b>Alerta de posible duplicado</b><ul style="margin:4px 0 0 18px;padding:0">'+dups.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')+'<div class="f"><label for="rp-n">'+label+(need?' <i>*</i>':'')+'</label><textarea id="rp-n"></textarea></div>',ok:ok,onOk:async root=>{
     const t=root.querySelector('#rp-n').value.trim();if(need&&t.length<5)return 'Escriba el texto solicitado.';return await fn(t);}});
 };
 Object.assign(A,{
-  repnew(){if(S.role!=='residente'&&S.role!=='administracion')return;repModal(null);},
+  repnew(){if(S.role!=='residente'&&S.role!=='administracion'&&S.role!=='auditor')return;repModal(null);},
   repedit(el){const r=repById(el.dataset.id);if(!r||!repEditable(r))return;repModal(r);},
   repopen(el){const r=repById(el.dataset.id);if(!r||!Vp().some(x=>x.id===r.id))return;S.rv={id:r.id};S.tab='repos';S.open=null;S.nv=null;S.nd=null;render();},
   repback(){S.rv=null;render();},
