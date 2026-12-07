@@ -56,6 +56,8 @@
 .pl-bar u{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--ink);opacity:.65;text-decoration:none}
 .pl-cardtop{display:flex;gap:14px;align-items:center}
 .pl-cardtop>div:last-child{flex:1;min-width:0}
+.pl-cardtop .pill,.req-title .pill{white-space:normal;text-align:left;line-height:1.3;max-width:100%;padding:3px 10px}
+.pl-cardtop .req-title,.pl-cardtop .req-meta{overflow-wrap:anywhere;min-width:0}
 .pl-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:4px}
 .pl-leg em{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;font-style:normal}
 .pl-cell{border-radius:8px;padding:6px 8px;min-width:92px}
@@ -454,10 +456,10 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const ROLES={residente:'Residente',auditor:'Auditor',compras:'Compras',direccion:'Dirección',administracion:'Administración',proyectos:'Proyectos',sistemas:'Sistemas'};
 const TABS={
   proyectos:[['inicio','Proyectos'],['materiales','Materiales'],['biblioteca','Biblioteca']],
-  sistemas:[['usuarios','Usuarios y permisos'],['depurar','Eliminar registros'],['anuncios','Anuncios'],['bitacora','Bitácora de seguridad'],['tareasm','Tareas asignadas'],['notif','Notificaciones']],
-  residente:[['mis','Mis gastos'],['nueva','Nuevo gasto'],['repos','Reposiciones'],['nom','Nómina'],['altas','Altas de personal'],['cal','Calendario'],['rep','Reportes'],['tareasm','Tareas asignadas'],['plan','Plan de obra'],['herr_vanos','Levantamiento de vanos'],['notif','Notificaciones']],
+  sistemas:[['usuarios','Usuarios y permisos'],['vidrio','Recepción de vidrio'],['depurar','Eliminar registros'],['anuncios','Anuncios'],['bitacora','Bitácora de seguridad'],['tareasm','Tareas asignadas'],['notif','Notificaciones']],
+  residente:[['vidrio','Recepción de vidrio'],['mis','Mis gastos'],['nueva','Nuevo gasto'],['repos','Reposiciones'],['nom','Nómina'],['altas','Altas de personal'],['cal','Calendario'],['rep','Reportes'],['tareasm','Tareas asignadas'],['plan','Plan de obra'],['herr_vanos','Levantamiento de vanos'],['notif','Notificaciones']],
   auditor:[['revisar','Por auditar'],['mis','Mis requisiciones'],['nueva','Nueva requisición'],['todas','Todas'],['repos','Reposiciones'],['cal','Calendario'],['tareas','Tareas (asignar)'],['tareasm','Tareas asignadas'],['plan','Plan de obra'],['rep','Reportes'],['notif','Notificaciones']],
-  compras:[['mis','Mis requisiciones'],['nueva','Nueva requisición'],['revisar','Por revisar'],['excep','Excepciones'],['oc','Por generar OC'],['recibir','Por recibir'],['ocs','OC y entregas'],['todas','Todas'],['repos','Reposiciones'],['prov','Proveedores'],['rep','Reportes'],['tareasm','Tareas asignadas'],['notif','Notificaciones']],
+  compras:[['vidrio','Recepción de vidrio'],['mis','Mis requisiciones'],['nueva','Nueva requisición'],['revisar','Por revisar'],['excep','Excepciones'],['oc','Por generar OC'],['recibir','Por recibir'],['ocs','OC y entregas'],['todas','Todas'],['repos','Reposiciones'],['prov','Proveedores'],['rep','Reportes'],['tareasm','Tareas asignadas'],['notif','Notificaciones']],
   direccion:[['autorizar','Por autorizar'],['nomaut','Nómina'],['altas','Altas y bajas'],['resueltas','Resueltas'],['repos','Reposiciones'],['cal','Calendario'],['todas','Todas'],['prov','Proveedores'],['tareas','Seguimiento de tareas'],['tareasm','Tareas asignadas'],['plan','Plan de obra'],['rep','Reportes'],['notif','Notificaciones']],
   administracion:[['proy','Proyectos'],['revisar','Por revisar'],['excep','Excepciones'],['pagar','Por pagar'],['credito','Crédito'],['pagadas','Pagadas'],['repos','Reposiciones'],['nomina','Nómina'],['emps','Empleados'],['altas','Altas y bajas'],['cal','Calendario'],['prov','Proveedores'],['rep','Reportes'],['tareasm','Tareas asignadas'],['notif','Notificaciones']]
 };
@@ -572,7 +574,7 @@ function canEdit(r,l){
 }
 
 /* ───────── render general ───────── */
-const NAV_GROUPS=[['Proyectos',['inicio']],['Materiales',['materiales']],['Biblioteca',['biblioteca']],['Obras',['proy']],['Gastos',['mis','nueva','revisar','oc','recibir','ocs','autorizar','excep','resueltas','pagar','credito','pagadas','todas','repos']],['Nómina',['nom','nomina','emps','nomaut','altas']],['Tareas',['tareas','tareasm']],['Plan de obra',['plan']],['Herramientas',['herr_vanos']],['Consultas',['cal','prov','rep']],['Seguridad',['usuarios','anuncios','depurar','bitacora']],['Avisos',['notif']]];
+const NAV_GROUPS=[['Proyectos',['inicio']],['Materiales',['materiales']],['Biblioteca',['biblioteca']],['Obras',['proy']],['Gastos',['mis','nueva','revisar','oc','recibir','ocs','autorizar','excep','resueltas','pagar','credito','pagadas','todas','repos']],['Nómina',['nom','nomina','emps','nomaut','altas']],['Tareas',['tareas','tareasm']],['Plan de obra',['plan']],['Recepción de vidrio',['vidrio']],['Herramientas',['herr_vanos']],['Consultas',['cal','prov','rep']],['Seguridad',['usuarios','anuncios','depurar','bitacora']],['Avisos',['notif']]];
 function navGroups(){
   const out=[];
   NAV_GROUPS.forEach(g=>{const tabs=tabsOf(S.role).filter(t=>g[1].indexOf(t[0])>=0);if(tabs.length)out.push({name:g[0],tabs:tabs});});
@@ -605,7 +607,7 @@ function render(){
   if(S.mode==='local')h+='<div class="banner">Modo local: lo que capture aquí no se comparte con otras personas hasta que la página se abra desde su enlace publicado.</div>';
   if(!S.ready){h+='<div class="empty"><p>Cargando requisiciones…</p></div>';app.innerHTML=h;return;}
   if(S.home){h+=homeHtml();app.innerHTML=h;renderDrawer();refreshProvList();refreshObras();const tp0=document.querySelector('.top');if(tp0)document.documentElement.style.setProperty('--topH',tp0.offsetHeight+'px');return;}
-  if(NOMTABS.indexOf(S.tab)<0&&S.tab!=='notif'&&S.tab!=='repos'&&S.tab.indexOf('herr_')!==0&&S.tab!=='plan'&&S.role!=='sistemas'&&S.role!=='proyectos')h+=statsHtml();
+  if(NOMTABS.indexOf(S.tab)<0&&S.tab!=='notif'&&S.tab!=='repos'&&S.tab.indexOf('herr_')!==0&&S.tab!=='plan'&&S.tab!=='vidrio'&&S.role!=='sistemas'&&S.role!=='proyectos')h+=statsHtml();
   h+=viewHtml();
   app.innerHTML=h;
   renderDrawer();
@@ -625,6 +627,7 @@ document.addEventListener('focusout',()=>{if(pendingRender){pendingRender=false;
 function tabCount(k){
   const R=S.role;
   if(k==='repos'){try{return Vp().filter(repAtender).length;}catch(e){return 0;}}
+  if(k==='vidrio'){try{return S.role==='residente'?vidPeds(vidVis()).filter(g=>g.estado!=='completo').length:0;}catch(e){return 0;}}
   if(k==='plan'){try{return S.role==='direccion'?(S.plan||[]).filter(m=>!m.cancelada&&m.estado==='pendiente').length:(S.role==='residente'?(S.plan||[]).filter(m=>!m.cancelada&&m.creatorId===myId&&m.estado==='borrador'&&m.devolucion).length:0);}catch(e){return 0;}}
   if(k==='tareasm'){try{return (S.tareas||[]).filter(t=>tarMine(t)&&t.estado!=='terminada'&&(tarEst(t)[0]==='VENCIDO'||t.estado==='asignada')).length;}catch(e){return 0;}}
   if(k==='tareas'){try{return tarAdm()?tarVis().filter(t=>t.mod).length:0;}catch(e){return 0;}}
@@ -687,6 +690,7 @@ function viewHtml(){
   if(k==='tareasm')return tareasMiasHtml();
   if(k.indexOf('herr_')===0)return herrHtml(k.slice(5));
   if(k==='plan')return planHtml();
+  if(k==='vidrio')return vidHtml();
   if(k==='repos')return repView();
   if(R==='sistemas'&&k==='anuncios')return anunciosHtml();
   if(R==='sistemas')return k==='usuarios'?usersHtml():(k==='bitacora'?bitHtml():(k==='depurar'?depHtml():''));
@@ -1438,6 +1442,7 @@ function startData(R){
   if(pregColl&&(R==='proyectos'||R==='direccion'))sub(pregColl,sn=>{if(sn)S.preg=rows(sn);safeRender();});
   if(matColl&&(R==='proyectos'||R==='direccion'))sub(matColl,sn=>{if(sn)S.mat=rows(sn);safeRender();});
   if(planColl){let q=planColl;try{if(R==='residente'&&PLAN_LIDERES.indexOf(String(S.myEmail||'').toLowerCase())<0)q=planColl.where('creatorId','==',myId);}catch(e){}sub(q,sn=>{if(sn)S.plan=rows(sn);safeRender();});}
+  if(vidColl){let q=vidColl;try{if(R==='residente'&&S.mode!=='local'&&curEmail())q=vidColl.where('asigEmail','==',curEmail());}catch(e){}sub(q,sn=>{if(sn)S.vid=rows(sn);safeRender();});}
   if(planCfgColl)sub(planCfgColl,sn=>{if(sn){const a=rows(sn).find(x=>x.id==='semaforo');if(a)S.planCfg=a;}safeRender();});
   if(anColl)sub(anColl,sn=>{if(sn)S.anuncios=rows(sn);safeRender();});
   if(anEntColl){let q=anEntColl;try{if(R!=='sistemas')q=q.where('uid','==',anKey());}catch(e){}sub(q,sn=>{if(sn)S.anEnt=rows(sn);safeRender();});}
@@ -1556,7 +1561,7 @@ const canSis=()=>S.role==='sistemas';
 
 
 /* ───────── eliminar registros (Sistemas) ───────── */
-const DEP_TIPOS=[['req','Requisiciones'],['lin','Partidas de requisiciones'],['oc','Órdenes de compra'],['prov','Proveedores'],['nom','Nóminas'],['rep','Reposiciones'],['emp','Empleados'],['aud','Reportes de auditoría'],['plan','Plan de obra · Metas'],['tar','Tareas asignadas'],['alt','Altas y bajas'],['anu','Anuncios'],['proy','Obras / proyectos']];
+const DEP_TIPOS=[['req','Requisiciones'],['lin','Partidas de requisiciones'],['oc','Órdenes de compra'],['prov','Proveedores'],['nom','Nóminas'],['rep','Reposiciones'],['vid','Recepción de vidrio'],['emp','Empleados'],['aud','Reportes de auditoría'],['plan','Plan de obra · Metas'],['tar','Tareas asignadas'],['alt','Altas y bajas'],['anu','Anuncios'],['proy','Obras / proyectos']];
 S.dep={tipo:'req',q:'',sel:new Set()};
 function depItems(){
   const t=S.dep.tipo,q=normQ(S.dep.q||'').trim();let out=[];
@@ -1569,6 +1574,7 @@ function depItems(){
   else if(t==='rep')out=S.reps.map(r=>({id:r.id,a:r.folio||'',b:r.obra||'—',c:fdate(r.fechaGasto),d:repEstTxt(r)+' · '+money(r.importe)}));
   else if(t==='emp')out=S.emps.map(e=>({id:e.id,a:e.nombre||'',b:e.puesto||'',c:e.obra||'',d:e.activo===false?'Inactivo':'Activo'}));
   else if(t==='plan')out=(S.plan||[]).map(m=>({id:m.id,a:m.folio||'',b:(m.proyecto||'—')+' · '+(m.act||''),c:fdate(m.fIni)+' – '+fdate(m.fFin),d:(m.estado||'')+' · '+(m.creatorNom||'')}));
+  else if(t==='vid')out=(S.vid||[]).map(x=>x.kind==='recepcion'?{id:x.id,a:'REC-'+x.folio+'-'+x.n,b:'Recepción firmada · '+x.firmaNom,c:x.asigNom||'',d:fdate(x.fecha)}:{id:x.id,a:x.folio+' / '+x.part,b:(x.ref||'—')+' · '+x.ancho+'×'+x.alto,c:x.asigNom||'',d:(VID_EST[x.estado]||[''])[0]+' · '+x.pzas+' pza(s)'});
   else if(t==='tar')out=(S.tareas||[]).map(x=>({id:x.id,a:x.folio||'',b:(x.proyecto||'—')+' · '+(x.titulo||''),c:x.fecha?fdate(x.fecha):(x.creado?fdate(isoOf(x.creado)):''),d:(x.asigNom||x.asigPerfil||'')+(x.estado?' · '+x.estado:'')}));
   else if(t==='alt')out=(S.altas||[]).map(a=>({id:a.id,a:a.folio||'',b:a.nombre||'',c:a.obra||'',d:(a.tipo||'')+' · '+(a.estado||'')}));
   else if(t==='anu')out=(S.anuncios||[]).map(a=>({id:a.id,a:a.titulo||'Anuncio',b:(a.texto||'').slice(0,60),c:a.creado?fstamp(a.creado):'',d:a.activo===false?'Inactivo':'Activo'}));
@@ -1593,7 +1599,7 @@ function depBody(){
 }
 async function depRun(ids){
   const t=S.dep.tipo,items=depItems().filter(x=>ids.indexOf(x.id)>=0),errs=[];let ok=0,skip=[];
-  const cm={req:[coll,'reqs'],prov:[provColl,'provs'],nom:[nomColl,'noms'],rep:[repColl,'reps'],emp:[empColl,'emps'],aud:[auditColl,'audit'],plan:[planColl,'plan'],tar:[tarColl,'tareas'],alt:[altasColl,'altas'],anu:[anColl,'anuncios'],proy:[proyColl,'proys']};
+  const cm={req:[coll,'reqs'],prov:[provColl,'provs'],nom:[nomColl,'noms'],rep:[repColl,'reps'],emp:[empColl,'emps'],aud:[auditColl,'audit'],plan:[planColl,'plan'],vid:[vidColl,'vid'],tar:[tarColl,'tareas'],alt:[altasColl,'altas'],anu:[anColl,'anuncios'],proy:[proyColl,'proys']};
   for(const it of items){
     try{
       if(t==='lin'){
@@ -2382,7 +2388,7 @@ function registros(){
         cantSol:Number(l.orig?l.orig.cant:l.cant),cantAut:aut?Number(l.cant):0,cantCom:(!l.adm&&l.oc)?Number(l.cant):0,cantRec:l.recibido?Number(l.recibido.cant):0,
         pu:Number(l.pu),importe:Number(l.total),impAut:impAut,impPag:impPag,saldo:(l.bodega||l.cubRep)?0:r2(Math.max(0,impAut-impPag)),
         prov:l.proveedor||'',fAut:l.autT?isoOf(l.autT):(aut&&r.autT?isoOf(r.autT):''),resp:uidAut?nm(uidAut):'',estatus:statusLine(l,r),
-        oc:oc?oc.folio:'',fCompra:oc?(oc.creada||''):(l.compraT||''),fEntrega:oc?oc.fecha:'',fRecep:l.recibido?l.recibido.fecha:'',fPago:lastPagoFecha(l)||''});
+        oc:oc?oc.folio:'',fCompra:oc?(oc.creada||''):(l.compraT||''),fEntrega:oc?oc.fecha:'',fRecep:l.recibido?l.recibido.fecha:'',fPago:lastPagoFecha(l)||'',notasReq:rNotas(r).join(' | '),notas:lNotas(r,l).join(' | '),seguim:lSeguim(l).join(' | ')});
     });
   });
   return out;
@@ -2439,7 +2445,7 @@ function filtersCard(){
 }
 function rcBody(){
   const all=registros();
-  const uids=[];V().forEach(r=>{uids.push(r.creatorId);Object.values(r.revision||{}).forEach(x=>uids.push(x.uid));L(r).forEach(l=>{if(l.autUid)uids.push(l.autUid);});});
+  const uids=[];V().forEach(r=>{uids.push(r.creatorId);reqUids(r).forEach(i=>uids.push(i));Object.values(r.revision||{}).forEach(x=>uids.push(x.uid));L(r).forEach(l=>{if(l.autUid)uids.push(l.autUid);});});
   S.audit.forEach(e=>uids.push(e.uid));loadNames(uids);
   if(!all.length)return '<div class="empty"><b>Aún no hay registros para reportar</b><p>Las partidas de las requisiciones enviadas aparecen aquí.</p></div>';
   const rs=conAlertas(filtrados()),t=totalesRep(rs);
@@ -2489,17 +2495,18 @@ function crAvail(t){
 const crTipos=()=>CR_TIPOS.filter(t=>crAvail(t[0]));
 /* cols: {t:título, m:true si es dinero, p:true si es privada (oculta a Residente en nómina)} */
 function crData(t){
-  const C=(t,m,p)=>({t:t,m:!!m,p:!!p});let cols=[],rows=[],tot=-1,title=(CR_TIPOS.find(x=>x[0]===t)||[0,t])[1];
+  const C=(t,m,p,n)=>({t:t,m:!!m,p:!!p,n:!!n});
+  const JN=a=>a.join(' | ');let cols=[],rows=[],tot=-1,title=(CR_TIPOS.find(x=>x[0]===t)||[0,t])[1];
   const orient='landscape';
   if(t==='req'){
-    cols=[C('Folio'),C('Obra'),C('Solicitante'),C('Dirigido a'),C('Fecha solicitud'),C('Fecha requerida'),C('Estado'),C('Partidas'),C('Total solicitado',1),C('Autorizado',1),C('Pagado',1)];tot=8;
-    V().filter(r=>r.estado!=='elaboracion').forEach(r=>rows.push({k:r.id,fecha:r.fechaSol||'',cells:[r.folio,r.obra||'',r.solicitante||'',DEST[destOf(r)],r.fechaSol||'',r.fechaReq||'',statusOf(r)[0],L(r).length,reqTotal(r),reqAut(r),reqPag(r)]}));
+    cols=[C('Folio'),C('Obra'),C('Solicitante'),C('Dirigido a'),C('Fecha solicitud'),C('Fecha requerida'),C('Estado'),C('Partidas'),C('Total solicitado',1),C('Autorizado',1),C('Pagado',1),C('Notas y comentarios',0,0,1),C('Notas y observaciones por partida',0,0,1),C('Seguimiento por partida (OC, recepción, pago)',0,0,1),C('Bitácora de movimientos',0,0,1)];tot=8;
+    V().filter(r=>r.estado!=='elaboracion').forEach(r=>rows.push({k:r.id,fecha:r.fechaSol||'',cells:[r.folio,r.obra||'',r.solicitante||'',DEST[destOf(r)],r.fechaSol||'',r.fechaReq||'',statusOf(r)[0],L(r).length,reqTotal(r),reqAut(r),reqPag(r),JN(rNotas(r)),JN(L(r).map(l=>lNotas(r,l)).map((a,i)=>a.length?(L(r)[i].clave||L(r)[i].concepto)+': '+a.join('; '):'').filter(Boolean)),JN(L(r).map(l=>lSeguim(l)).map((a,i)=>a.length?(L(r)[i].clave||L(r)[i].concepto)+': '+a.join('; '):'').filter(Boolean)),JN(reqBitacora(r).map(m=>fstamp(m.t)+' · '+m.rol+(m.uid?' · '+nm(m.uid):'')+(m.p?' · '+m.p:'')+': '+m.txt))]}));
   }else if(t==='par'){
-    cols=[C('Requisición'),C('Obra'),C('Solicitante'),C('Fecha solicitud'),C('Clave'),C('Concepto'),C('Unidad'),C('Cantidad'),C('Precio unitario',1),C('Paquetería (estimado)',1),C('Total',1),C('Proveedor'),C('Autorización'),C('Motivo / observación'),C('OC'),C('Pago')];tot=10;
-    V().filter(r=>r.estado!=='elaboracion').forEach(r=>L(r).forEach(l=>rows.push({k:r.id+'|'+l.id,fecha:r.fechaSol||'',cells:[r.folio,r.obra||'',r.solicitante||'',r.fechaSol||'',l.clave||'',l.concepto||'',l.unidad||'',Number(l.cant)||0,Number(l.pu)||0,paqM(l),Number(l.total)||0,l.proveedor||'',l.auth==='autorizada'?'Autorizada':l.auth==='rechazada'?'Rechazada':'Pendiente',(l.motivo||'')+(l.obs?(l.motivo?' · ':'')+'Obs. '+l.obs.txt:''),l.bodega?'Material en bodega':(l.oc&&l.oc!=='NA'?l.oc.folio:(l.oc==='NA'?'No aplica OC':'')),pagoTxt(l)]})));
+    cols=[C('Requisición'),C('Obra'),C('Solicitante'),C('Fecha solicitud'),C('Clave'),C('Concepto'),C('Unidad'),C('Cantidad'),C('Precio unitario',1),C('Paquetería (estimado)',1),C('Total',1),C('Proveedor'),C('Autorización'),C('Motivo / observación'),C('OC'),C('Pago'),C('Notas y observaciones',0,0,1),C('Seguimiento (OC, recepción, pago)',0,0,1),C('Bitácora de la partida',0,0,1)];tot=10;
+    V().filter(r=>r.estado!=='elaboracion').forEach(r=>L(r).forEach(l=>rows.push({k:r.id+'|'+l.id,fecha:r.fechaSol||'',cells:[r.folio,r.obra||'',r.solicitante||'',r.fechaSol||'',l.clave||'',l.concepto||'',l.unidad||'',Number(l.cant)||0,Number(l.pu)||0,paqM(l),Number(l.total)||0,l.proveedor||'',l.auth==='autorizada'?'Autorizada':l.auth==='rechazada'?'Rechazada':'Pendiente',(l.motivo||'')+(l.obs?(l.motivo?' · ':'')+'Obs. '+l.obs.txt:''),l.bodega?'Material en bodega':(l.oc&&l.oc!=='NA'?l.oc.folio:(l.oc==='NA'?'No aplica OC':'')),pagoTxt(l),JN(lNotas(r,l)),JN(lSeguim(l)),JN((l.h||[]).map(h=>fstamp(h.t)+' · '+(h.rol||'')+(h.uid?' · '+nm(h.uid):'')+': '+h.txt))]})));
   }else if(t==='oc'){
-    cols=[C('OC'),C('Entrega compromiso'),C('Proveedor(es)'),C('Partidas'),C('Requisiciones'),C('Obras'),C('Importe',1)];tot=6;
-    ocGroups().forEach(g=>rows.push({k:g.folio,fecha:g.fecha||'',cells:[g.folio,g.fecha||'',g.prov||'',g.items.length,[...new Set(g.items.map(x=>x.r.folio))].join(', '),[...new Set(g.items.map(x=>x.r.obra||'Sin obra'))].join(', '),r2(g.total)]}));
+    cols=[C('OC'),C('Entrega compromiso'),C('Proveedor(es)'),C('Partidas'),C('Requisiciones'),C('Obras'),C('Importe',1),C('Ubicación de entrega',0,0,1),C('Notas de la OC',0,0,1),C('Partidas (clave · concepto · cantidad)',0,0,1)];tot=6;
+    ocGroups().forEach(g=>rows.push({k:g.folio,fecha:g.fecha||'',cells:[g.folio,g.fecha||'',g.prov||'',g.items.length,[...new Set(g.items.map(x=>x.r.folio))].join(', '),[...new Set(g.items.map(x=>x.r.obra||'Sin obra'))].join(', '),r2(g.total),g.ubic||'',JN(ocNotas(g.folio).map(n=>fstamp(n.t)+(n.autor?' · '+n.autor:'')+': '+n.txt)),JN(g.items.map(x=>x.r.folio+' · '+(x.l.clave?x.l.clave+' - ':'')+x.l.concepto+' · '+x.l.cant+(x.l.unidad?' '+x.l.unidad:'')+' · '+money(x.l.total)))]}));
   }else if(t==='pag'){
     cols=[C('Fecha'),C('Tipo'),C('Requisición'),C('Obra'),C('Clave'),C('Concepto'),C('Proveedor'),C('OC'),C('Importe',1),C('Comprobante')];tot=8;
     pagRows().forEach(x=>rows.push({k:x.k,fecha:x.fecha||'',cells:[x.fecha||'',x.tipo,x.r.folio,x.r.obra||'',x.l.clave||'',x.l.concepto||'',x.l.proveedor||'',x.l.oc&&x.l.oc!=='NA'?x.l.oc.folio:'',Number(x.monto)||0,x.comp?x.comp.name:'']}));
@@ -2574,7 +2581,7 @@ function crXlsx(sets){
     if(mc.length&&D.rows.length){const tr=head.map(()=>'');tr[0]='TOTAL';mc.forEach(i=>{tr[i]=sum(D.rows.map(r=>r.cells[i]));});aoa.push(tr);}
     const ws=X.utils.aoa_to_sheet(aoa);
     aoa.forEach((r,ri)=>{if(!ri)return;mc.forEach(ci=>{const a=X.utils.encode_cell({r:ri,c:ci});if(ws[a]&&ws[a].v!==''){ws[a].t='n';ws[a].z='"$"#,##0.00';}});});
-    ws['!cols']=head.map((h,i)=>({wch:Math.min(48,Math.max(12,String(h).length+2,...D.rows.slice(0,60).map(r=>String(r.cells[i]==null?'':r.cells[i]).length+2)))}));
+    ws['!cols']=head.map((h,i)=>({wch:Math.min(D.cols[i].n?80:48,Math.max(12,String(h).length+2,...D.rows.slice(0,60).map(r=>String(r.cells[i]==null?'':r.cells[i]).length+2)))}));
     if(D.rows.length)ws['!autofilter']={ref:X.utils.encode_range({s:{r:0,c:0},e:{r:D.rows.length,c:head.length-1}})};
     let nm_=D.title.replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,31),n=1;while(used[nm_]){nm_=nm_.slice(0,28)+' '+(++n);}used[nm_]=1;
     X.utils.book_append_sheet(wb,ws,nm_);
@@ -2599,7 +2606,7 @@ async function crPrev(keysIn){
   const err=$('cr-err');if(err)err.textContent='';
   try{const c=S.cr,D=crFiltered(c.tipo),keys=new Set(keysIn||D.rows.map(r=>r.k).filter(k=>(c.sel[c.tipo]||new Set()).has(k)));
     if(!keys.size){if(err)err.textContent='Seleccione al menos un registro.';return;}
-    const ids=[myId];V().forEach(r=>{ids.push(r.creatorId);Object.values(r.revision||{}).forEach(x=>ids.push(x.uid));});await loadNames(ids);
+    const ids=[myId];V().forEach(r=>{ids.push(r.creatorId);reqUids(r).forEach(i=>ids.push(i));Object.values(r.revision||{}).forEach(x=>ids.push(x.uid));});await loadNames(ids);
     let doc;if(c.tipo==='req'||c.tipo==='oc')doc=pdfBuild(c.tipo,keys);else{D.rows=D.rows.filter(r=>keys.has(r.k));doc=crPdf([D],crFiltTxt());}
     await pvShow((CR_TIPOS.find(x=>x[0]===c.tipo)||[0,c.tipo])[1]+(keys.size===1?'':' ('+keys.size+')'),doc.output('arraybuffer'));
   }catch(e){const x=$('cr-err');if(x)x.textContent='No se pudo generar la vista previa: '+((e&&e.message)||e);}
@@ -2612,14 +2619,21 @@ function crPdf(sets,filt){
   sets.forEach(D=>{
     if(!first)doc.addPage();first=false;
     let y=pdfHead(doc,D.title,D.rows.length+' registro(s) · '+(filt||'Sin filtros')+' · '+(nm(myId)||ROLES[S.role]));
-    const mc=D.cols.map(c=>c.m);
-    const styles={};D.cols.forEach((c,i)=>{if(c.m)styles[i]={halign:'right'};});
-    const fs=D.cols.length>14?6:(D.cols.length>10?7:8.5);
+    const vis=D.cols.map((c,i)=>i).filter(i=>!D.cols[i].n),nx=D.cols.map((c,i)=>i).filter(i=>D.cols[i].n);
+    const mc=vis.map(i=>D.cols[i].m);
+    const styles={};vis.forEach((ci,i)=>{if(D.cols[ci].m)styles[i]={halign:'right'};});
+    const fs=vis.length>14?6:(vis.length>10?7:8.5);
     const fmt=(v,i)=>mc[i]&&v!==''?money(v):String(v==null?'':v);
-    const body=D.rows.map(r=>r.cells.map((v,i)=>pdfT(fmt(v,i))));
+    const body=[];
+    D.rows.forEach(r=>{
+      body.push(vis.map((ci,i)=>pdfT(fmt(r.cells[ci],i))));
+      const det=nx.filter(ci=>r.cells[ci]!==''&&r.cells[ci]!=null).map(ci=>D.cols[ci].t+':\n'+String(r.cells[ci]).split(' | ').map(x=>'  - '+x).join('\n'));
+      if(det.length)body.push([{content:pdfT(det.join('\n')),colSpan:vis.length,styles:{fontSize:Math.max(6,fs-0.5),textColor:[60,75,82],fillColor:[236,242,244],cellPadding:{top:1.5,bottom:3,left:6,right:2}}}]);
+    });
     const mi=mc.map((m,i)=>m?i:-1).filter(i=>i>=0);
-    if(mi.length&&D.rows.length){const tr=D.cols.map(()=>'');tr[0]='TOTAL';mi.forEach(i=>{tr[i]=money(sum(D.rows.map(r=>r.cells[i])));});body.push(tr);}
-    doc.autoTable({startY:y,head:[D.cols.map(c=>pdfT(c.t))],body:body,styles:{fontSize:fs,cellPadding:1.8,textColor:[20,35,43],overflow:'linebreak'},headStyles:{fillColor:[11,95,122],textColor:255},alternateRowStyles:{fillColor:[245,248,249]},columnStyles:styles,margin:{left:10,right:10},didParseCell:h=>{if(mi.length&&D.rows.length&&h.section==='body'&&h.row.index===body.length-1)h.cell.styles.fontStyle='bold';}});
+    if(mi.length&&D.rows.length){const tr=vis.map(()=>'');tr[0]='TOTAL';mi.forEach(i=>{tr[i]=money(sum(D.rows.map(r=>r.cells[vis[i]])));});body.push(tr);}
+    doc.autoTable({startY:y,head:[vis.map(ci=>pdfT(D.cols[ci].t))],body:body,styles:{fontSize:fs,cellPadding:1.8,textColor:[20,35,43],overflow:'linebreak'},headStyles:{fillColor:[11,95,122],textColor:255},alternateRowStyles:{fillColor:[245,248,249]},columnStyles:styles,margin:{left:10,right:10},didParseCell:h=>{if(mi.length&&D.rows.length&&h.section==='body'&&h.row.index===body.length-1)h.cell.styles.fontStyle='bold';}});
+    y=doc.lastAutoTable.finalY+6;
     if(!D.rows.length){doc.setFontSize(10);doc.text('Sin registros.',14,y+6);}
   });
   pdfFoot(doc);return doc;
@@ -2640,7 +2654,7 @@ async function crRun(kind,scope){
     if(scope==='full'){sets=crTipos().map(t=>crFiltered(t[0],true));filt='Sin filtros (todo lo visible para su perfil)';nameBase='reporte-completo';}
     else{const D=crFiltered(c.tipo);if(scope==='sel'){const sel=c.sel[c.tipo]||new Set();D.rows=D.rows.filter(r=>sel.has(r.k));}sets=[D];nameBase='reporte-'+c.tipo+(scope==='sel'?'-seleccion':'');}
     if(!sets.some(d=>d.rows.length)){if(err)err.textContent='No hay registros para exportar.';return;}
-    await loadNames([myId].concat(V().map(r=>r.creatorId)));
+    await loadNames([myId].concat(V().map(r=>r.creatorId),[].concat.apply([],V().map(reqUids))));
     if(kind==='xlsx'){await crSave(nameBase+'-'+todayISO()+'.xlsx',new Blob([crXlsx(sets)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));}
     else{await crSave(nameBase+'-'+todayISO()+'.pdf',crPdf(sets,filt).output('blob'));}
     await crLog(kind==='xlsx'?'Excel':'PDF',sets,filt);
@@ -2667,7 +2681,7 @@ function pdfConcepto(rs){
   const tb=(yy,head,body,cols,fs)=>{doc.autoTable({startY:yy,head:[head],body:body.map(r=>r.map(pdfT)),styles:{fontSize:fs||6.4,cellPadding:1.3,textColor:[20,35,43],overflow:'linebreak'},headStyles:{fillColor:[11,95,122],textColor:255},alternateRowStyles:{fillColor:[245,248,249]},columnStyles:cols||{},margin:{left:10,right:10,bottom:14}});return doc.lastAutoTable.finalY+6;};
   const d=x=>x?fdate(x):'-';
   y=tb(y,['Folio','F. solicitud','Obra','Solicitó','Depto.','Concepto','Unid.','Cant. sol.','Cant. aut.','P. unitario','Importe','Proveedor','F. aut.','Autorizó','Estatus','F. compra','F. entrega','F. recep.','F. pago'],
-    rs.map(x=>[x.folio,d(x.fSol),x.obra,(x.solicitante||'')+(x.usuario&&x.usuario!=='Usuario'?'\n('+x.usuario+')':''),x.dest,(x.clave?x.clave+' - ':'')+x.concepto+(x.desc?'\n'+x.desc:'')+(x.alertas?'\n! '+x.alertas:''),x.unidad||'-',String(x.cantSol),String(x.cantAut),money(x.pu),money(x.importe),x.prov||'-',d(x.fAut),x.resp||'-',x.estatus,d(x.fCompra),d(x.fEntrega),d(x.fRecep),d(x.fPago)]),
+    rs.map(x=>[x.folio,d(x.fSol),x.obra,(x.solicitante||'')+(x.usuario&&x.usuario!=='Usuario'?'\n('+x.usuario+')':''),x.dest,(x.clave?x.clave+' - ':'')+x.concepto+(x.desc?'\n'+x.desc:'')+(x.alertas?'\n! '+x.alertas:'')+(x.notas?'\nNotas: '+x.notas:'')+(x.notasReq?'\nNotas de la requisición: '+x.notasReq:'')+(x.seguim?'\nSeguimiento: '+x.seguim:''),x.unidad||'-',String(x.cantSol),String(x.cantAut),money(x.pu),money(x.importe),x.prov||'-',d(x.fAut),x.resp||'-',x.estatus,d(x.fCompra),d(x.fEntrega),d(x.fRecep),d(x.fPago)]),
     {5:{cellWidth:48},7:{halign:'right'},8:{halign:'right'},9:{halign:'right'},10:{halign:'right'}});
   if(y>doc.internal.pageSize.getHeight()-60){doc.addPage();y=18;}
   doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(20,35,43);doc.text('Totales de los registros filtrados',10,y);y+=3;
@@ -2689,13 +2703,13 @@ function pdfConcepto(rs){
 function xlsxConcepto(rs){
   const X=window.XLSX;if(!X)throw new Error('No se cargó el generador de Excel. Recargue la página.');
   const t=totalesRep(rs),wb=X.utils.book_new();
-  const head=['Folio','Fecha de solicitud','Obra','Usuario que realizó la requisición','Solicitante capturado','Departamento destino','Clave','Concepto','Descripción / justificación','Unidad de medida','Cantidad solicitada','Cantidad autorizada','Cantidad comprada','Cantidad recibida','Precio unitario','Importe total','Importe autorizado','Importe pagado','Saldo pendiente','Proveedor','Fecha de autorización','Responsable que autorizó','Estatus','OC','Fecha de compra','Fecha de entrega','Fecha de recepción','Fecha de pago','Alertas'];
-  const rows=rs.map(x=>[x.folio,x.fSol,x.obra,x.usuario,x.solicitante,x.dest,x.clave,x.concepto,x.desc,x.unidad,x.cantSol,x.cantAut,x.cantCom,x.cantRec,x.pu,x.importe,x.impAut,x.impPag,x.saldo,x.prov,x.fAut,x.resp,x.estatus,x.oc,x.fCompra,x.fEntrega,x.fRecep,x.fPago,x.alertas||'']);
+  const head=['Folio','Fecha de solicitud','Obra','Usuario que realizó la requisición','Solicitante capturado','Departamento destino','Clave','Concepto','Descripción / justificación','Unidad de medida','Cantidad solicitada','Cantidad autorizada','Cantidad comprada','Cantidad recibida','Precio unitario','Importe total','Importe autorizado','Importe pagado','Saldo pendiente','Proveedor','Fecha de autorización','Responsable que autorizó','Estatus','OC','Fecha de compra','Fecha de entrega','Fecha de recepción','Fecha de pago','Alertas','Notas y observaciones de la partida','Notas y comentarios de la requisición','Seguimiento (OC, recepción, pago)'];
+  const rows=rs.map(x=>[x.folio,x.fSol,x.obra,x.usuario,x.solicitante,x.dest,x.clave,x.concepto,x.desc,x.unidad,x.cantSol,x.cantAut,x.cantCom,x.cantRec,x.pu,x.importe,x.impAut,x.impPag,x.saldo,x.prov,x.fAut,x.resp,x.estatus,x.oc,x.fCompra,x.fEntrega,x.fRecep,x.fPago,x.alertas||'',x.notas||'',x.notasReq||'',x.seguim||'']);
   const money$='"$"#,##0.00',moneyCols=[14,15,16,17,18];
   const ws=X.utils.aoa_to_sheet([head].concat(rows));
   rows.forEach((r,i)=>moneyCols.forEach(c=>{const a=X.utils.encode_cell({r:i+1,c:c});if(ws[a]){ws[a].t='n';ws[a].z=money$;}}));
   ws['!autofilter']={ref:X.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:head.length-1}})};
-  ws['!cols']=head.map((h,i)=>({wch:(i===7||i===8||i===28)?42:([2,3,4,19,21,22].indexOf(i)>=0?24:16)}));
+  ws['!cols']=head.map((h,i)=>({wch:(i>=29)?60:(i===7||i===8||i===28)?42:([2,3,4,19,21,22].indexOf(i)>=0?24:16)}));
   X.utils.book_append_sheet(wb,ws,'Reporte');
   const tot=[['Concepto','Valor'],['Registros',t.n],['Requisiciones',t.reqs],['Importe total registrado',t.importe],['Importe autorizado',t.impAut],['Importe pagado',t.impPag],['Saldo pendiente (autorizado menos pagado)',t.saldo],['Registros con alertas',t.alertas],[],['Unidad','Cant. solicitada','Cant. autorizada','Cant. comprada','Cant. recibida']].concat(Object.keys(t.unidades).map(u=>[u,t.unidades[u].sol,t.unidades[u].aut,t.unidades[u].com,t.unidades[u].rec]));
   tot.push([],['Nota','Cada partida se cuenta una sola vez; pagos y abonos se asignan por partida, sin duplicar importes.']);
@@ -2763,6 +2777,45 @@ function pdfFoot(doc){
 /* ===== Notas / comentarios de la OC — registros nuevos k:'ocnota' en la colección existente «documentos» (sin migraciones); no se ligan a ninguna requisición ===== */
 const ocNotas=f=>(S.docs||[]).filter(d=>d.k==='ocnota'&&d.oc===f).sort((a,b)=>(a.t||0)-(b.t||0));
 const ocNotaPuede=()=>S.role==='compras'||S.role==='administracion';
+
+/* ===== Información completa en descargas de requisiciones (solo lectura de datos existentes) ===== */
+function reqUids(r){const o=[];(r.hist||[]).forEach(h=>o.push(h.uid));if(r.cancel)o.push(r.cancel.uid);L(r).forEach(l=>{(l.h||[]).forEach(h=>o.push(h.uid));if(l.recibido)o.push(l.recibido.uid);(l.recs||[]).forEach(x=>o.push(x.uid));});return o.filter(Boolean);}
+function rNotas(r){
+  const o=[];
+  if(r.cancel)o.push('CANCELADA'+(r.cancel.rol?' por '+r.cancel.rol:'')+(r.cancel.t?' el '+fstamp(r.cancel.t):'')+(r.cancel.motivo?': '+r.cancel.motivo:''));
+  if(r.devolucion)o.push((r.devPor?'Devuelta por '+r.devPor:'Devolución')+': '+r.devolucion);
+  (r.hist||[]).filter(h=>h.tipo==='comentario'&&h.txt).forEach(h=>o.push(fstamp(h.t)+' · '+(h.rol||'')+(h.uid?' · '+nm(h.uid):'')+': '+h.txt));
+  return o;
+}
+function lNotas(r,l){
+  const o=[],oc=l.oc&&l.oc!=='NA'?l.oc:null;
+  if(l.justificacion)o.push('Justificación: '+l.justificacion);
+  if(l.motivo)o.push((l.auth==='rechazada'?'Motivo de rechazo: ':'Motivo: ')+l.motivo);
+  if(l.obs&&l.obs.txt)o.push('Observación de '+(l.obs.por||'Auditoría')+': '+l.obs.txt);
+  if(oc)ocNotas(oc.folio).forEach(n=>o.push('Nota de la OC '+oc.folio+(n.autor?' ('+n.autor+')':'')+': '+n.txt));
+  return o;
+}
+function lSeguim(l){
+  const o=[],oc=l.oc&&l.oc!=='NA'?l.oc:null;
+  if(l.cancel)o.push('Partida cancelada');
+  if(l.bodega)o.push('Material en bodega');
+  if(l.oc==='NA'&&!l.bodega)o.push('No aplica OC');
+  if(oc)o.push('OC '+oc.folio+(oc.creada?' · creada '+fdate(oc.creada):'')+(oc.fecha?' · entrega compromiso '+fdate(oc.fecha):'')+(oc.ubic?' · ubicación: '+oc.ubic:''));
+  if((l.recs||[]).length)l.recs.forEach(x=>o.push('Recepción: '+x.cant+(l.unidad?' '+l.unidad:'')+' el '+fdate(x.fecha)+(x.uid?' ('+nm(x.uid)+')':'')));
+  else if(l.recibido)o.push('Recibido: '+l.recibido.cant+(l.unidad?' '+l.unidad:'')+' el '+fdate(l.recibido.fecha));
+  const pg=pagoTxt(l);if(pg)o.push('Pago: '+pg);
+  if(l.pagoInfo)o.push('Pagado el '+fdate(l.pagoInfo.fecha)+(l.pagoInfo.tipo?' ('+l.pagoInfo.tipo+')':'')+(l.pagoInfo.comprobante?' · comprobante: '+l.pagoInfo.comprobante.name:''));
+  (l.abonos||[]).forEach(a=>o.push('Abono '+fdate(a.fecha)+': '+money(a.monto)+(a.comprobante?' · comprobante: '+a.comprobante.name:'')));
+  if(l.pago==='credito'&&l.creditoDesde)o.push('Crédito desde '+fdate(l.creditoDesde));
+  if(paqM(l))o.push('Paquetería estimada: '+money(paqM(l)));
+  return o;
+}
+function reqBitacora(r){
+  const o=[];
+  (r.hist||[]).filter(h=>h.tipo!=='comentario').forEach(h=>o.push({t:h.t,rol:h.rol||'',uid:h.uid,txt:h.txt||'',p:''}));
+  L(r).forEach(l=>(l.h||[]).forEach(h=>o.push({t:h.t,rol:h.rol||'',uid:h.uid,txt:h.txt||'',p:l.clave||l.concepto||''})));
+  return o.sort((a,b)=>(a.t||0)-(b.t||0));
+}
 function pdfBuild(tipo,keys){
   const J=window.jspdf&&window.jspdf.jsPDF;if(!J)throw new Error('No se cargó el generador de PDF. Revise su conexión y recargue la página.');
   const doc=new J({orientation:(tipo==='pag'||tipo==='par')?'landscape':'portrait',unit:'mm',format:'letter'});
@@ -2776,6 +2829,8 @@ function pdfBuild(tipo,keys){
       const pairs=[['Dirigido a',DEST[destOf(r)]],['Estado',statusOf(r)[0]],['Solicita',r.solicitante||'-'],['Registró',nm(r.creatorId)],['Fecha de solicitud',fdate(r.fechaSol)],['Requiere el material',fdate(r.fechaReq)],['Enviada',r.enviado?fstamp(r.enviado):'-']];
       [['auditor','Validó Auditoría'],['compras','Revisó Compras'],['administracion','Revisó Administración'],['direccion','Decidió Dirección']].forEach(x=>{const v=r.revision&&r.revision[x[0]];if(v)pairs.push([x[1],nm(v.uid)+' ('+fstamp(v.t)+')']);});
       if(r.autT)pairs.push(['Autorizada',fstamp(r.autT)]);
+      if(r.cancel)pairs.push(['Cancelada',(r.cancel.rol||'')+' · '+fstamp(r.cancel.t)+(r.cancel.motivo?' · '+r.cancel.motivo:'')]);
+      if(r.devolucion)pairs.push(['Devolución',(r.devPor?r.devPor+': ':'')+r.devolucion]);
       y=pdfInfo(doc,y,pairs);
       const body=L(r).map(l=>{
         const cant=(l.orig&&Number(l.orig.cant)!==Number(l.cant)?l.cant+' (solicitado '+l.orig.cant+')':String(l.cant))+(l.unidad?' '+l.unidad:'');
@@ -2786,6 +2841,16 @@ function pdfBuild(tipo,keys){
       y=tbl(y,['Clave','Concepto y justificación','Cant.','P. unitario','Total','Proveedor','Estatus'],body,{0:{cellWidth:22},2:{halign:'right',cellWidth:20},3:{halign:'right',cellWidth:24},4:{halign:'right',cellWidth:26}});
       if(y>doc.internal.pageSize.getHeight()-30){doc.addPage();y=20;}
       pdfTotals(doc,y,[['Total solicitado',money(reqTotal(r))],['Autorizado',money(reqAut(r))],['Pagado',money(reqPag(r))]]);
+      y+=14;
+      const H=doc.internal.pageSize.getHeight();
+      const sec=t=>{if(y>H-40){doc.addPage();y=20;}doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(20,35,43);doc.text(pdfT(t),14,y);y+=3;};
+      const rn=rNotas(r);
+      if(rn.length){sec('Notas y comentarios de la requisición');y=tbl(y,['Nota'],rn.map(x=>[x]));}
+      const det=L(r).map(l=>[(l.clave||'-')+'\n'+l.concepto,lNotas(r,l).join('\n')||'-',lSeguim(l).join('\n')||'-']);
+      sec('Notas y seguimiento por partida');
+      y=tbl(y,['Partida','Notas y observaciones','Seguimiento (OC, recepción, pago)'],det,{0:{cellWidth:42}});
+      const bt=reqBitacora(r);
+      if(bt.length){sec('Bitácora de movimientos');y=tbl(y,['Fecha y hora','Perfil / usuario','Partida','Movimiento'],bt.map(m=>[fstamp(m.t),(m.rol||'')+(m.uid?'\n'+nm(m.uid):''),m.p||'Requisición',m.txt]),{0:{cellWidth:32},1:{cellWidth:34},2:{cellWidth:22}});}
     });
   }else if(tipo==='oc'){
     const gs=ocGroups().filter(g=>keys.has(g.folio));
@@ -2846,17 +2911,17 @@ function pagoTxt(l){return l.auth!=='autorizada'?'':l.cancel?'Cancelada':l.pago=
 function buildReport(k,from,to){
   const out=[];
   if(k==='req'){
-    V().forEach(r=>{if(!inRange(r.fechaSol,from,to))return;L(r).forEach(l=>out.push([r.folio,r.obra,r.solicitante,r.fechaSol,r.fechaReq,statusOf(r)[0],l.clave,l.concepto,l.orig?l.orig.cant:l.cant,l.cant,l.pu,l.total,l.proveedor,l.auth==='autorizada'?'Autorizada':l.auth==='rechazada'?'Rechazada':'Pendiente por autorizar',l.motivo||'',l.oc==='NA'?'No aplica OC':(l.oc?l.oc.folio:''),pagoTxt(l),DEST[destOf(r)]]));});
-    return csvOf(['Folio','Obra','Solicitante','Fecha solicitud','Fecha requerida','Estado requisición','Clave','Concepto','Cantidad solicitada','Cantidad autorizada','Precio unitario','Total','Proveedor','Autorización','Motivo de rechazo','OC','Pago','Destino'],out);
+    V().forEach(r=>{if(!inRange(r.fechaSol,from,to))return;L(r).forEach(l=>out.push([r.folio,r.obra,r.solicitante,r.fechaSol,r.fechaReq,statusOf(r)[0],l.clave,l.concepto,l.orig?l.orig.cant:l.cant,l.cant,l.pu,l.total,l.proveedor,l.auth==='autorizada'?'Autorizada':l.auth==='rechazada'?'Rechazada':'Pendiente por autorizar',l.motivo||'',l.oc==='NA'?'No aplica OC':(l.oc?l.oc.folio:''),pagoTxt(l),DEST[destOf(r)],lNotas(r,l).join(' | '),rNotas(r).join(' | '),lSeguim(l).join(' | '),(l.h||[]).map(h=>fstamp(h.t)+' · '+(h.rol||'')+(h.uid?' · '+nm(h.uid):'')+': '+h.txt).join(' | ')]));});
+    return csvOf(['Folio','Obra','Solicitante','Fecha solicitud','Fecha requerida','Estado requisición','Clave','Concepto','Cantidad solicitada','Cantidad autorizada','Precio unitario','Total','Proveedor','Autorización','Motivo de rechazo','OC','Pago','Destino','Notas y observaciones de la partida','Notas y comentarios de la requisición','Seguimiento (OC, recepción, pago)','Bitácora de la partida'],out);
   }
   if(k==='par'){
-    V().forEach(r=>{if(r.estado==='elaboracion'||!inRange(r.fechaSol,from,to))return;L(r).forEach(l=>out.push([r.folio,r.obra,r.solicitante,r.fechaSol,DEST[destOf(r)],l.clave,l.concepto,l.proveedor,l.cant,l.pu,l.total,l.auth==='autorizada'?'Autorizada':l.auth==='rechazada'?'Rechazada':'Pendiente por autorizar',l.oc==='NA'?'No aplica OC':(l.oc?l.oc.folio:''),pagoTxt(l)]));});
-    return csvOf(['Requisición','Obra','Solicitante','Fecha solicitud','Destino','Clave','Concepto','Proveedor','Cantidad','Precio unitario','Monto','Autorización','OC','Pago'],out);
+    V().forEach(r=>{if(r.estado==='elaboracion'||!inRange(r.fechaSol,from,to))return;L(r).forEach(l=>out.push([r.folio,r.obra,r.solicitante,r.fechaSol,DEST[destOf(r)],l.clave,l.concepto,l.proveedor,l.cant,l.pu,l.total,l.auth==='autorizada'?'Autorizada':l.auth==='rechazada'?'Rechazada':'Pendiente por autorizar',l.oc==='NA'?'No aplica OC':(l.oc?l.oc.folio:''),pagoTxt(l),lNotas(r,l).join(' | '),lSeguim(l).join(' | ')]));});
+    return csvOf(['Requisición','Obra','Solicitante','Fecha solicitud','Destino','Clave','Concepto','Proveedor','Cantidad','Precio unitario','Monto','Autorización','OC','Pago','Notas y observaciones','Seguimiento (OC, recepción, pago)'],out);
   }
   if(k==='oc'){
-    V().forEach(r=>L(r).forEach(l=>{if(l.oc&&l.oc!=='NA'&&inRange(l.oc.fecha,from,to))out.push([l.oc.folio,l.oc.fecha,l.oc.prov||l.proveedor,r.folio,r.obra,l.clave,l.concepto,l.proveedor,l.cant,l.pu,l.total,pagoTxt(l)]);}));
+    V().forEach(r=>L(r).forEach(l=>{if(l.oc&&l.oc!=='NA'&&inRange(l.oc.fecha,from,to))out.push([l.oc.folio,l.oc.fecha,l.oc.prov||l.proveedor,r.folio,r.obra,l.clave,l.concepto,l.proveedor,l.cant,l.pu,l.total,pagoTxt(l),l.oc.ubic||'',ocNotas(l.oc.folio).map(n=>n.txt).join(' | '),lNotas(r,l).join(' | ')]);}));
     out.sort((a,b)=>String(a[1]).localeCompare(String(b[1]))||String(a[0]).localeCompare(String(b[0])));
-    return csvOf(['OC','Entrega compromiso','Proveedores de la OC','Requisición','Obra','Clave','Concepto','Proveedor de la partida','Cantidad','Precio unitario','Importe','Estatus de pago'],out);
+    return csvOf(['OC','Entrega compromiso','Proveedores de la OC','Requisición','Obra','Clave','Concepto','Proveedor de la partida','Cantidad','Precio unitario','Importe','Estatus de pago','Ubicación de entrega','Notas de la OC','Notas de la partida'],out);
   }
   V().forEach(r=>L(r).forEach(l=>{
     const oc=l.oc&&l.oc!=='NA'?l.oc.folio:(l.oc==='NA'?'No aplica OC':'');
@@ -3002,7 +3067,7 @@ const A={
     try{
       const dl=(typeof claude!=='undefined'&&claude.use)?await claude.use('downloads'):null;
       if(!dl){err.textContent='La descarga no está disponible aquí. Abra la app desde su enlace publicado.';return;}
-      const ids=[];V().forEach(r=>{ids.push(r.creatorId);Object.values(r.revision||{}).forEach(x=>ids.push(x.uid));});
+      const ids=[];V().forEach(r=>{ids.push(r.creatorId);reqUids(r).forEach(i=>ids.push(i));Object.values(r.revision||{}).forEach(x=>ids.push(x.uid));});
       await loadNames(ids);
       const doc=pdfBuild(P.tipo,keys);
       const name={req:'requisiciones',oc:'ordenes-de-compra',pag:'pagos',par:'conceptos-proveedores-montos'}[P.tipo]+'-'+todayISO()+'.pdf';
@@ -3341,7 +3406,7 @@ const A={
     try{
       const dl=(typeof claude!=='undefined'&&claude.use)?await claude.use('downloads'):null;
       if(!dl){err.textContent='La descarga no está disponible aquí. Abra la app desde su enlace publicado.';return;}
-      await loadNames([myId].concat(V().map(r=>r.creatorId)));
+      await loadNames([myId].concat(V().map(r=>r.creatorId),[].concat.apply([],V().map(reqUids))));
       const doc=pdfConcepto(rs);
       await dl.save({filename:'reporte-por-concepto-'+todayISO()+'.pdf',data:doc.output('blob')});
       await logReport('PDF',rs);
@@ -3353,7 +3418,7 @@ const A={
     try{
       const dl=(typeof claude!=='undefined'&&claude.use)?await claude.use('downloads'):null;
       if(!dl){err.textContent='La descarga no está disponible aquí. Abra la app desde su enlace publicado.';return;}
-      await loadNames([myId].concat(V().map(r=>r.creatorId)));
+      await loadNames([myId].concat(V().map(r=>r.creatorId),[].concat.apply([],V().map(reqUids))));
       const buf=xlsxConcepto(rs);
       await dl.save({filename:'reporte-por-concepto-'+todayISO()+'.xlsx',data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});
       await logReport('Excel',rs);
@@ -3868,7 +3933,7 @@ Object.assign(A,{
     const err=$('cr-err');if(err)err.textContent='';
     try{const c=S.cr,keys=new Set(crFiltered(c.tipo).rows.map(r=>r.k).filter(k=>(c.sel[c.tipo]||new Set()).has(k)));
       if(!keys.size){if(err)err.textContent='Seleccione al menos un registro.';return;}
-      const ids=[];V().forEach(r=>{ids.push(r.creatorId);Object.values(r.revision||{}).forEach(x=>ids.push(x.uid));});await loadNames(ids);
+      const ids=[];V().forEach(r=>{ids.push(r.creatorId);reqUids(r).forEach(i=>ids.push(i));Object.values(r.revision||{}).forEach(x=>ids.push(x.uid));});await loadNames(ids);
       await crSave((c.tipo==='req'?'requisiciones':'ordenes-de-compra')+'-'+todayISO()+'.pdf',pdfBuild(c.tipo,keys).output('blob'));
     }catch(e){const x=$('cr-err');if(x)x.textContent='No se pudo generar el PDF: '+((e&&e.message)||e);}
   }
@@ -6146,6 +6211,423 @@ async function pregMover(el,d){
   if(i<0||j<0||j>=n.length)return;const t=n[i];n[i]=n[j];n[j]=t;pyLog('proy',x.id,'Nivel «'+t.nombre+'» movido de posición');await pregSaveA(x);
 }
 async function planSave(m){const nueva=!(S.plan||[]).some(x=>x.id===m.id);if(nueva)S.plan.push(m);try{if(planColl)await anSave(planColl,m);}catch(e){if(nueva)S.plan=S.plan.filter(x=>x.id!==m.id);throw e;}}
+/* ───────── RECEPCIÓN DE VIDRIO ─────────
+   Compras sube el PDF de la templadora (una página por partida: «Pedido FOLIO / PARTIDA»), asigna al residente;
+   el residente registra lo recibido y Compras ve el reporte. Colección nueva: vidrio_recep (un documento por partida). */
+let vidColl=null;S.vid=[];S.vq='';S.vest='';S.vres='';S.vref='';
+const VID_EST={pendiente:['Pendiente','warn'],parcial:['Recibido parcial','info'],recibido:['Recibido','ok'],incidencia:['Con incidencia','bad']};
+const vidCompras=()=>S.role==='compras'||S.role==='sistemas';
+const vidMiasOnly=()=>S.role==='residente';
+function vidVis(){
+  const me=curEmail();
+  return (S.vid||[]).filter(x=>x.kind!=='recepcion'&&!x.cancelada&&(S.role==='residente'?(S.mode==='local'||String(x.asigEmail||'').toLowerCase()===me):true));
+}
+const vidKey=x=>x.folio+'/'+x.part;
+const vidSort=(a,b)=>String(a.folio).localeCompare(String(b.folio))||String(a.part).localeCompare(String(b.part),undefined,{numeric:true});
+function vidH(x,t){(x.hist=x.hist||[]).push({t:Date.now(),uid:myId,por:planMe(),txt:t});}
+async function vidSave(x){
+  const i=(S.vid||[]).findIndex(z=>z.id===x.id);if(i>=0)S.vid[i]=x;else S.vid.push(x);
+  if(vidColl)await anSave(vidColl,x);
+}
+/* ── lectura del PDF por reglas (sin IA) ── */
+async function vidParsePdf(buf,onProg){
+  const L=await solPdfJs(),doc=await L.getDocument({data:new Uint8Array(buf)}).promise,out=[];
+  for(let n=1;n<=doc.numPages;n++){
+    if(onProg)onProg(n,doc.numPages);
+    const pg=await doc.getPage(n),v1=pg.getViewport({scale:1}),tc=await pg.getTextContent();
+    const its=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({s:i.str.trim(),x:i.transform[4],y:i.transform[5]})).sort((a,b)=>b.y-a.y||a.x-b.x);
+    const rowsA=[];its.forEach(i=>{const r=rowsA.find(q=>Math.abs(q.y-i.y)<=2);if(r)r.it.push(i);else rowsA.push({y:i.y,it:[i]});});
+    rowsA.forEach(r=>{r.it.sort((a,b)=>a.x-b.x);r.t=r.it.map(i=>i.s).join(' ').replace(/\s+/g,' ').trim();});
+    const full=rowsA.map(r=>r.t).join('\n');
+    const m=full.match(/Pedido\s+(\d+)\s*\/\s*(\w+)/i);if(!m)continue;
+    const g=(re,k)=>{const q=full.match(re);return q?(q[k||1]||'').trim():'';};
+    const med=full.match(/Ancho\s*x\s*Alto:\s*([\d.,]+)\s*x\s*([\d.,]+)\s*Pzas:\s*(\d+)/i);
+    const li=rowsA.findIndex(r=>/Lista de piezas/i.test(r.t));
+    let lista=[],lastRow=null;
+    if(li>=0){for(let k=li+1;k<rowsA.length;k++){const t=rowsA[k].t;if(/^[WH]\s*\[/.test(t)||/^\d+$/.test(t))break;lista.push(t);lastRow=rowsA[k];}}
+    let tipo='';if(lista.length&&!/\d/.test(lista[lista.length-1])){tipo=lista.pop();}
+    const p={folio:m[1],part:String(m[2]).padStart(3,'0'),cliente:g(/Cliente\s*No:\s*(.*?)\s+Fecha:/),fechaPdf:g(/Fecha:\s*([\d.\/-]+)/),
+      direccion:g(/Direcci[oó]n:\s*(.*?)\s+Referencia:/),ref:g(/Referencia:\s*(.*)$/m),producto:g(/Producto:\s*(.*?)\s*(?:Fichero|$)/m),
+      ancho:med?med[1]:'',alto:med?med[2]:'',pzas:med?Number(med[3]):0,lista:lista,tipo:tipo,pagina:n,croquis:''};
+    try{
+      const sc=1.6,vp=pg.getViewport({scale:sc}),cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
+      const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);
+      await pg.render({canvasContext:cx,viewport:vp}).promise;
+      const top=Math.max(0,Math.floor(lastRow?(v1.height-(lastRow.y-5))*sc:cv.height*0.4)),h=cv.height-top;
+      if(h>40){
+        const d=cx.getImageData(0,top,cv.width,h),w=cv.width;let x0=w,x1=0,y0=h,y1=0;
+        for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const o=(yy*w+xx)*4;if(d.data[o]<235||d.data[o+1]<235||d.data[o+2]<235){if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(yy<y0)y0=yy;if(yy>y1)y1=yy;}}
+        if(x1>x0&&y1>y0){const pd=14;x0=Math.max(0,x0-pd);y0=Math.max(0,y0-pd);x1=Math.min(w-1,x1+pd);y1=Math.min(h-1,y1+pd);
+          const c2=document.createElement('canvas');c2.width=x1-x0+1;c2.height=y1-y0+1;const c2x=c2.getContext('2d');c2x.fillStyle='#fff';c2x.fillRect(0,0,c2.width,c2.height);
+          c2x.drawImage(cv,x0,top+y0,c2.width,c2.height,0,0,c2.width,c2.height);p.croquis=c2.toDataURL('image/jpeg',0.8);}
+      }
+    }catch(e){p.croquisErr=String(e&&e.message||e);}
+    out.push(p);
+  }
+  return out;
+}
+function vidResOpts(sel){
+  const us=asigUsers().filter(u=>u.perfil==='residente').sort((a,b)=>String(a.nombre||a.email).localeCompare(String(b.nombre||b.email),'es'));
+  return '<option value="">Seleccione al residente…</option>'+us.map(u=>'<option value="'+esc(u.email)+'" data-n="'+esc(u.nombre||u.email)+'"'+(String(sel||'').toLowerCase()===String(u.email).toLowerCase()?' selected':'')+'>'+esc(u.nombre||u.email)+'</option>').join('');
+}
+function vidNewRec(p,asig){
+  return {id:'v'+p.folio+'-'+p.part,folio:p.folio,part:p.part,cliente:p.cliente||'',fechaPdf:p.fechaPdf||'',direccion:p.direccion||'',ref:p.ref||'',producto:p.producto||'',
+    ancho:p.ancho,alto:p.alto,pzas:Number(p.pzas)||0,lista:p.lista||[],tipo:p.tipo||'',croquis:p.croquis||'',asigEmail:String(asig.email||'').toLowerCase(),asigNom:asig.nom||'',
+    folioOrig:asig.fo||'',partOrig:asig.po||'',estado:'pendiente',rec:null,creatorId:myId,creatorNom:planMe(),creado:Date.now(),hist:[{t:Date.now(),uid:myId,por:planMe(),txt:'Registrada y asignada a '+(asig.nom||asig.email)}]};
+}
+const vidPill=e=>{const v=VID_EST[e]||VID_EST.pendiente;return '<span class="pill t-'+v[1]+'">'+v[0]+'</span>';};
+const vidMed=x=>esc(x.ancho)+' × '+esc(x.alto);
+/* ── vista principal ── */
+const VID_PED={pendiente:['Pendiente','warn'],incompleto:['Incompleto','info'],completo:['Completo','ok']};
+const vidRecs=()=>(S.vid||[]).filter(x=>x.kind==='recepcion'&&!x.cancelada&&(S.role==='residente'?(S.mode==='local'||String(x.asigEmail||'').toLowerCase()===curEmail()):true));
+const vidKeyOf=x=>x.folioOrig||x.folio;
+function vidPeds(list){
+  const recs=vidRecs(),m={};
+  list.forEach(x=>{const k=vidKeyOf(x);(m[k]=m[k]||{folio:k,ps:[],kids:[]})[x.partOrig?'kids':'ps'].push(x);});
+  return Object.values(m).map(g=>{
+    if(!g.ps.length){g.ps=g.kids;g.kids=[];}
+    g.ps.sort(vidSort);g.kids.sort(vidSort);const a=g.ps[0];
+    g.ped=sum(g.ps.map(x=>x.pzas));g.rec=sum(g.ps.map(x=>x.rec?x.rec.pzas:0));g.dan=sum(g.ps.filter(x=>x.rec&&x.rec.pzas<x.pzas).map(x=>x.rec.dan||0));
+    g.estado=g.rec>=g.ped?'completo':(g.rec>0?'incompleto':'pendiente');
+    g.refs=[...new Set(g.ps.concat(g.kids).map(x=>x.ref).filter(Boolean))];g.asigNom=a.asigNom||a.asigEmail||'';g.asigEmail=a.asigEmail||'';
+    g.kidFolios=[...new Set(g.ps.concat(g.kids).map(x=>x.folio).filter(f=>f!==g.folio))];
+    g.recs=recs.filter(r=>r.folio===g.folio).sort((p,q)=>p.n-q.n);return g;
+  }).sort((p,q)=>String(q.folio).localeCompare(String(p.folio)));
+}
+function vidFiltPeds(){
+  const q=normQ(S.vq||'').trim();
+  return vidPeds(vidVis()).filter(g=>{
+    if(S.vest==='incidencia'){if(!g.dan)return false;}else if(S.vest&&g.estado!==S.vest)return false;
+    if(S.vres&&g.asigEmail!==S.vres)return false;
+    if(S.vref&&g.refs.indexOf(S.vref)<0)return false;
+    if(!q)return true;
+    const t=normQ([g.folio,g.asigNom,g.refs.join(' ')].concat(g.ps.concat(g.kids).map(x=>[x.part,x.folio,x.folio+'/'+x.part,x.direccion,x.producto,x.tipo,(x.lista||[]).join(' ')].join(' '))).join(' '));
+    return q.split(/\s+/).every(w=>t.indexOf(w)>=0);});
+}
+const vidFilt=()=>vidFiltPeds().reduce((a,g)=>a.concat(g.ps),[]);
+const vidPedPill=g=>'<span class="pill t-'+VID_PED[g.estado][1]+'">'+VID_PED[g.estado][0]+'</span>'+(g.dan?' <span class="pill t-bad">Con incidencia</span>':'');
+function vidBody(){
+  const all=vidPeds(vidVis()),rs=vidFiltPeds(),cnt=e=>all.filter(g=>g.estado===e).length;
+  const st=(a,b,c,k)=>'<div class="stat" style="cursor:pointer" data-act="vidflt" data-k="'+k+'"><span>'+a+'</span><b>'+b+'</b>'+(c?'<small>'+c+'</small>':'')+'</div>';
+  let h='<div class="stats">'+st('Pedidos',all.length,'registrados','')+st('Pendientes',cnt('pendiente'),'sin recibir nada','pendiente')+st('Incompletos',cnt('incompleto'),'se puede seguir recibiendo','incompleto')+st('Con incidencia',all.filter(g=>g.dan).length,'piezas dañadas o rotas','incidencia')+st('Completos',cnt('completo'),'','completo')+'</div>';
+  if(!rs.length)return h+'<div class="empty" style="margin-top:12px"><b>'+(all.length?'Sin resultados con esos filtros':(vidCompras()?'Aún no hay pedidos. Suba el PDF de la templadora.':'No tiene vidrio asignado por recibir.'))+'</b></div>';
+  h+='<div class="muted" style="font-size:13px;margin:10px 2px">'+rs.length+' de '+all.length+' pedido(s)</div><div class="tw"><table><thead><tr><th>Pedido (folio)</th><th>Referencias</th><th class="num">Partidas</th><th class="num">Recibidas / Pedidas</th><th>Residente</th><th>Estatus</th><th class="num">Recepciones</th><th></th></tr></thead><tbody>';
+  rs.forEach(g=>{
+    h+='<tr><td class="mono"><b>'+esc(g.folio)+'</b>'+(g.kidFolios.length?'<div class="sub" style="font-family:inherit">Reposiciones: '+esc(g.kidFolios.join(', '))+'</div>':'')+'</td><td>'+esc(g.refs.join(', ')||'—')+'</td><td class="num">'+g.ps.length+'</td><td class="num">'+g.rec+' / '+g.ped+'</td><td>'+esc(g.asigNom||'—')+'</td><td>'+vidPedPill(g)+'</td><td class="num">'+g.recs.length+'</td><td style="white-space:nowrap"><button class="btn sm" data-act="vidped" data-folio="'+esc(g.folio)+'">Abrir</button> '+(S.role==='residente'&&g.estado!=='completo'?'<button class="btn sm primary" data-act="vidrecped" data-folio="'+esc(g.folio)+'">Recibir</button>':'')+(S.role==='sistemas'?'<button class="btn sm" style="color:#b3261e" data-act="viddel" data-k="ped" data-folio="'+esc(g.folio)+'">Eliminar pedido</button>':'')+'</td></tr>';
+  });
+  return h+'</tbody></table></div>';
+}
+function vidHtml(){
+  const all=vidVis(),refs=[...new Set(all.map(x=>x.ref).filter(Boolean))].sort(),ress=[...new Map(all.filter(x=>x.asigEmail).map(x=>[x.asigEmail,x.asigNom||x.asigEmail])).entries()];
+  const sel=(id,opts)=>'<select data-vid="'+id+'">'+opts+'</select>';
+  const o=(v,t,cur)=>'<option value="'+esc(v)+'"'+(cur===v?' selected':'')+'>'+esc(t)+'</option>';
+  return '<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><b>Recepción de vidrio</b><div class="muted" style="font-size:13px;max-width:740px">'+
+    (vidCompras()?'Suba el PDF de la templadora: el sistema lee cada página (pedido, partida, medidas, piezas, lista de piezas y croquis) y usted asigna al residente que lo recibirá. El residente firma cada recepción y se genera un PDF por pedido; aquí ve el reporte.':'Aquí aparece el vidrio que Compras le asignó. Abra el pedido, revise los croquis y registre lo que llegó a obra con fotos de las incidencias. Al firmar se genera la recepción en PDF; si el pedido queda incompleto puede seguir recibiendo.')+'</div></div>'+
+    (vidCompras()?'<div class="row"><label class="btn primary" for="vid-pdf">Subir PDF de la templadora</label><input id="vid-pdf" type="file" accept="application/pdf,.pdf" data-vidpdf="1" style="display:none"><button class="btn" data-act="vidmanual">Agregar partida a mano</button></div>':'')+'<div class="row" style="margin-top:8px"><button class="btn" data-act="vidrpdf">Descargar todo en PDF</button><button class="btn" data-act="vidrxls">Descargar todo en Excel</button></div></div></div>'+
+    '<div class="card"><div class="grid" style="align-items:end"><div class="f"><label>Buscar por folio</label><input data-vid="vq" value="'+esc(S.vq)+'" placeholder="Escriba el folio del pedido (o referencia, residente…)" autocomplete="off" inputmode="search"></div>'+
+    '<div class="f"><label>Estatus</label>'+sel('vest',o('','Todos',S.vest)+o('pendiente','Pendiente',S.vest)+o('incompleto','Incompleto',S.vest)+o('completo','Completo',S.vest)+o('incidencia','Con incidencia',S.vest))+'</div>'+
+    '<div class="f"><label>Referencia</label>'+sel('vref',o('','Todas',S.vref)+refs.map(r=>o(r,r,S.vref)).join(''))+'</div>'+
+    (vidCompras()?'<div class="f"><label>Residente</label>'+sel('vres',o('','Todos',S.vres)+ress.map(r=>o(r[0],r[1],S.vres)).join(''))+'</div>':'')+'</div></div><div id="vid-body">'+vidBody()+'</div>';
+}
+/* ── pedido: partidas + recepciones firmadas ── */
+function vidPedHtml(g){
+  let h='<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><b class="mono" style="font-size:16px">Pedido '+esc(g.folio)+'</b>'+vidPedPill(g)+'<span class="muted">'+g.rec+' de '+g.ped+' pieza(s) recibidas · Residente: '+esc(g.asigNom||'—')+'</span></div>'+
+   '<div class="tw"><table><thead><tr><th>Partida</th><th>Referencia</th><th>Ancho × Alto</th><th class="num">Pedidas</th><th class="num">Recibidas</th><th class="num">Dañadas</th><th>Estatus</th><th></th></tr></thead><tbody>'+
+   g.ps.concat(g.kids).map(x=>'<tr><td class="mono"><b>'+(x.folio!==g.folio?esc(x.folio)+' / ':'')+esc(x.part)+'</b>'+(x.partOrig?'<div class="sub" style="font-family:inherit">Repone la partida '+esc(x.partOrig)+'</div>':(x.folio!==g.folio?'<div class="sub" style="font-family:inherit">Folio nuevo de la templadora</div>':''))+'</td><td>'+esc(x.ref||'—')+'</td><td>'+vidMed(x)+'</td><td class="num">'+esc(x.pzas)+'</td><td class="num">'+(x.rec?x.rec.pzas:0)+'</td><td class="num">'+(x.rec?(x.rec.dan||0):0)+'</td><td>'+vidPill(x.estado)+'</td><td><button class="btn sm" data-act="vidver" data-id="'+esc(x.id)+'">Croquis y lista</button>'+(S.role==='sistemas'?' <button class="btn sm" style="color:#b3261e" data-act="viddel" data-k="part" data-id="'+esc(x.id)+'">Eliminar</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
+  h+='<div style="margin-top:14px"><b>Recepciones firmadas</b>'+(g.recs.length?'':'<div class="muted" style="margin-top:4px">Aún no se ha registrado ninguna recepción.</div>')+'</div>';
+  g.recs.forEach(r=>{
+    const tot=sum((r.lineas||[]).map(l=>l.pzas)),dn=sum((r.lineas||[]).map(l=>l.dan)),fts=(r.lineas||[]).reduce((a,l)=>a.concat((l.fotos||[]).map(f=>({f:f,p:l.part}))),[]);
+    h+='<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between"><div><b>REC-'+esc(r.folio)+'-'+r.n+'</b> · '+fdate(r.fecha)+' · '+tot+' pieza(s) recibidas'+(dn?' · <span style="color:#b3261e">'+dn+' dañada(s) no recibida(s)</span>':'')+' · Firmó: '+esc(r.firmaNom||'')+' · Pedido quedó <b>'+(r.estadoPed==='completo'?'completo':(vidLlego(r)?'llegó completo con observaciones':'incompleto'))+'</b></div><div style="white-space:nowrap"><button class="btn sm" data-act="vidpdfv" data-id="'+esc(r.id)+'">Ver PDF</button> <button class="btn sm primary" data-act="vidpdf" data-id="'+esc(r.id)+'">Descargar PDF</button>'+(S.role==='sistemas'?' <button class="btn sm" style="color:#b3261e" data-act="viddel" data-k="rec" data-id="'+esc(r.id)+'">Eliminar</button>':'')+'</div></div>'+
+      ((r.lineas||[]).filter(l=>l.obs).map(l=>'<div class="sub" style="margin-top:3px">Partida '+esc(l.part)+': '+esc(l.obs)+'</div>').join(''))+
+      (fts.length?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+fts.map(z=>'<img src="'+z.f+'" alt="Foto partida '+esc(z.p)+'" title="Partida '+esc(z.p)+'" style="height:64px;border:1px solid var(--line);border-radius:6px">').join('')+'</div>':'')+'</div>';
+  });
+  return h;
+}
+function vidPedModal(g){
+  const res=S.role==='residente'&&g.estado!=='completo';
+  modal({title:'Pedido '+g.folio,wide:true,noFocus:true,html:vidPedHtml(g),ok:res?'Registrar recepción':'Cerrar',noCancel:!res,onOk:()=>{if(res)setTimeout(()=>vidRecModal(g),0);return true;}});
+}
+/* ── recepción por pedido con fotos y firma ── */
+function vidImgData(file,max){
+  return new Promise(ok=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,(max||1000)/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.72));};img.onerror=()=>{URL.revokeObjectURL(u);ok('');};img.src=u;});
+}
+function vidFotoPrev(part){
+  const e=$('vfo-'+part);if(!e)return;const a=(S.vidFotos&&S.vidFotos[part])||[];
+  e.innerHTML=a.map((f,i)=>'<span style="position:relative;display:inline-block;margin:4px 6px 0 0"><img src="'+f+'" alt="Foto '+(i+1)+'" style="height:64px;border:1px solid var(--line);border-radius:6px"><button type="button" class="btn sm" data-act="vidfx" data-part="'+esc(part)+'" data-i="'+i+'" aria-label="Quitar foto" style="position:absolute;top:-6px;right:-6px;padding:0 6px;min-height:0;line-height:18px">×</button></span>').join('');
+}
+function vidSigInit(){
+  const c=$('vid-sig');if(!c)return;const g=c.getContext('2d');g.lineWidth=2.4;g.lineCap='round';g.lineJoin='round';g.strokeStyle='#0b2a3a';let d=false;
+  const pos=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height];};
+  c.addEventListener('pointerdown',e=>{d=true;try{c.setPointerCapture(e.pointerId);}catch(x){}const p=pos(e);g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(p[0]+0.1,p[1]+0.1);g.stroke();S.vidSig=true;e.preventDefault();});
+  c.addEventListener('pointermove',e=>{if(!d)return;const p=pos(e);g.lineTo(p[0],p[1]);g.stroke();e.preventDefault();});
+  ['pointerup','pointercancel'].forEach(n=>c.addEventListener(n,()=>{d=false;}));
+}
+function vidRecModal(g){
+  const pend=g.ps.filter(x=>x.pzas-(x.rec?x.rec.pzas:0)>0);
+  if(!pend.length){toast('Este pedido ya está completo.');return;}
+  S.vidFotos={};S.vidSig=false;
+  const blk=x=>{const pd=x.pzas-(x.rec?x.rec.pzas:0);return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px"><b class="mono">'+esc(x.folio)+' / '+esc(x.part)+'</b> · '+vidMed(x)+' mm · '+esc(x.ref||'')+' <span class="muted">· pendientes: '+pd+' de '+x.pzas+'</span>'+(g.kids.filter(k=>k.partOrig===x.part).length?'<div class="sub" style="font-family:inherit">Reposición con folio nuevo: '+esc(g.kids.filter(k=>k.partOrig===x.part).map(k=>k.folio+'/'+k.part).join(', '))+'</div>':'')+
+    '<div class="grid" style="margin-top:6px"><div class="f"><label>Piezas recibidas en buen estado</label><input type="number" min="0" max="'+pd+'" step="1" value="'+pd+'" data-vp="'+esc(x.part)+'" data-k="p"></div><div class="f"><label>Piezas dañadas o rotas (no se reciben)</label><input type="number" min="0" step="1" value="0" data-vp="'+esc(x.part)+'" data-k="d"></div></div>'+
+    '<div class="f"><label>Observaciones <span class="muted">· obligatorias si hay piezas dañadas</span></label><textarea rows="2" data-vp="'+esc(x.part)+'" data-k="o"></textarea></div>'+
+    '<div class="f"><label>Fotos de la incidencia <span class="muted">· opcional, máximo 4</span></label><input type="file" accept="image/*" multiple data-vidfoto="'+esc(x.part)+'"><div id="vfo-'+esc(x.part)+'"></div></div></div>';};
+  const n=g.recs.length+1;
+  modal({title:'Recibir pedido '+g.folio+' · recepción '+n,wide:true,noFocus:true,ok:'Firmar y guardar recepción',html:
+    '<p class="muted" style="margin-top:0">Escriba lo que llegó hoy. <b>Las piezas dañadas no se reciben</b>: quedan pendientes de reposición y el pedido sigue como <b>incompleto</b> hasta recibirlas en buen estado.</p>'+pend.map(blk).join('')+
+    '<div class="grid"><div class="f"><label for="vr-fe">Fecha de recepción <i>*</i></label><input id="vr-fe" type="date" value="'+todayISO()+'"></div><div class="f"><label for="vr-nom">Nombre de quien recibe <i>*</i></label><input id="vr-nom" value="'+esc(planMe())+'" autocomplete="off"></div></div>'+
+    '<div class="f"><label>Firma del residente <i>*</i> <span class="muted">· firme con el dedo o el mouse</span></label><canvas id="vid-sig" width="640" height="180" style="width:100%;max-width:640px;height:auto;border:1.5px dashed var(--line);border-radius:10px;background:#fff;touch-action:none;display:block"></canvas><button type="button" class="btn sm" data-act="vidsigclr" style="margin-top:6px">Borrar firma</button></div>',
+    onOk:async root=>{
+      const gv=(p,k)=>root.querySelector('[data-vp="'+p+'"][data-k="'+k+'"]'),ent=[];
+      for(const x of pend){
+        const pd=x.pzas-(x.rec?x.rec.pzas:0),p=Number(gv(x.part,'p').value)||0,d=Number(gv(x.part,'d').value)||0,o=gv(x.part,'o').value.trim();
+        if(p<0||d<0)return 'Partida '+x.part+': las cantidades no pueden ser negativas.';
+        if(p+d>pd)return 'Partida '+x.part+': las piezas buenas más las dañadas ('+(p+d)+') no pueden pasar de las '+pd+' pendientes.';
+        if(d>0&&o.length<3)return 'Partida '+x.part+': escriba en observaciones qué se dañó.';
+        ent.push({x:x,p:p,d:d,o:o,f:(S.vidFotos&&S.vidFotos[x.part])||[]});
+      }
+      if(!ent.some(e=>e.p>0||e.d>0))return 'Indique al menos una pieza recibida o dañada.';
+      const fe=root.querySelector('#vr-fe').value,nom=root.querySelector('#vr-nom').value.trim();
+      if(!fe)return 'Indique la fecha de recepción.';if(!nom)return 'Escriba el nombre de quien recibe.';
+      if(!S.vidSig)return 'Falta la firma del residente.';
+      const firma=$('vid-sig').toDataURL('image/png');
+      const upd=[];
+      for(const e of ent){if(!(e.p>0||e.d>0))continue;const nx=clone(e.x);const r0=e.x.rec||{pzas:0,dan:0};
+        nx.rec={pzas:r0.pzas+e.p,dan:(r0.dan||0)+e.d,fecha:fe,obs:e.o||r0.obs||'',uid:myId,nom:nom,t:Date.now()};nx.estado=vidEstado(nx,nx.rec.pzas,nx.rec.dan);
+        vidH(nx,'REC-'+g.folio+'-'+n+': recibió '+e.p+' pza(s) en buen estado'+(e.d?' y '+e.d+' dañada(s) no recibida(s)':'')+(e.o?' · '+e.o:''));upd.push({e:e,nx:nx});}
+      const allP=g.ps.map(x=>{const u=upd.find(z=>z.e.x.id===x.id);return u?u.nx:x;});
+      const totRec=sum(allP.map(x=>x.rec?x.rec.pzas:0)),totPed=sum(allP.map(x=>x.pzas));
+      const rd={id:'r'+g.folio+'-'+n,kind:'recepcion',folio:g.folio,n:n,fecha:fe,asigEmail:String(g.asigEmail||'').toLowerCase(),asigNom:g.asigNom,refs:g.refs,
+        lineas:upd.map(u=>({reps:g.kids.filter(k=>k.partOrig===u.e.x.part).map(k=>k.folio+'/'+k.part),part:u.e.x.part,ref:u.e.x.ref||'',ancho:u.e.x.ancho,alto:u.e.x.alto,pedidas:u.e.x.pzas,antes:u.e.x.rec?u.e.x.rec.pzas:0,pzas:u.e.p,dan:u.e.d,obs:u.e.o,fotos:u.e.f})),
+        saldo:allP.map(x=>({part:x.part,ped:x.pzas,acum:x.rec?x.rec.pzas:0})),totPed:totPed,totRec:totRec,estadoPed:totRec>=totPed?'completo':'incompleto',
+        firma:firma,firmaNom:nom,creatorId:myId,creatorNom:nom,t:Date.now()};
+      const kidUpd=[];
+      for(const u of upd){let left=u.e.p;if(!(left>0))continue;g.kids.filter(k=>k.partOrig===u.e.x.part).forEach(k=>{const kp=k.pzas-(k.rec?k.rec.pzas:0);const t=Math.min(kp,left);if(t>0){const nk=clone(k);nk.rec={pzas:(k.rec?k.rec.pzas:0)+t,dan:(k.rec&&k.rec.dan)||0,fecha:fe,obs:'',uid:myId,nom:nom,t:Date.now()};nk.estado=vidEstado(nk,nk.rec.pzas,nk.rec.dan);vidH(nk,'REC-'+g.folio+'-'+n+': recibió '+t+' pza(s) como reposición del pedido original');kidUpd.push(nk);left-=t;}});}
+      for(const u of upd)await vidSave(u.nx);
+      for(const k of kidUpd)await vidSave(k);
+      await vidSave(rd);
+      render();setTimeout(()=>vidRecDone(rd),60);return true;}});
+  vidSigInit();
+}
+function vidRecDone(r){
+  const falta=r.totPed-r.totRec;
+  modal({title:'Recepción registrada',ok:'Descargar PDF',html:'<p style="margin:0 0 8px">Se generó la recepción <b>REC-'+esc(r.folio)+'-'+r.n+'</b> del pedido <b>'+esc(r.folio)+'</b>.</p>'+
+    (r.estadoPed==='completo'?'<div class="pill t-ok">Pedido completo</div>':(vidLlego(r)?'<div class="pill t-info">Pedido llegó completo, con observaciones · faltan '+falta+' pieza(s) en buen estado</div><p class="muted" style="margin:8px 0 0">Las piezas dañadas no se recibieron y quedan pendientes de reposición. Cuando lleguen podrá seguir recibiendo este pedido.</p>':'<div class="pill t-info">Pedido incompleto · faltan '+falta+' pieza(s)</div><p class="muted" style="margin:8px 0 0">Podrá seguir recibiendo este pedido cuando llegue el resto: se generará otra recepción con el acumulado.</p>'))+'<div style="margin-top:10px"><button class="btn sm" data-act="vidpdfv" data-id="'+esc(r.id)+'">Ver PDF</button></div>',
+    onOk:async()=>{try{await vidPdfSave(r);}catch(e){return 'No se pudo descargar: '+((e&&e.message)||e);}return true;}});
+}
+/* ── PDF de la recepción (una por pedido) ── */
+function vidRecPdf(r){
+  const J=window.jspdf&&window.jspdf.jsPDF;if(!J)throw new Error('No se cargó el generador de PDF. Recargue la página.');
+  const doc=new J({orientation:'portrait',unit:'mm',format:'letter'});
+  if(typeof doc.autoTable!=='function')throw new Error('No se cargó el generador de tablas del PDF. Recargue la página.');
+  const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
+  let y=pdfHead(doc,'Recepción de vidrio','REC-'+r.folio+'-'+r.n+'  |  Pedido '+r.folio);
+  doc.setFontSize(10);doc.setTextColor(20,35,43);
+  doc.text(pdfT('Fecha de recepción: '+fdate(r.fecha)),14,y);doc.text(pdfT('Residente: '+(r.firmaNom||r.asigNom||'')),W/2,y);y+=6;
+  doc.text(pdfT('Referencias: '+((r.refs||[]).join(', ')||'-')),14,y);y+=8;
+  const comp=r.estadoPed==='completo',llego=!comp&&vidLlego(r),dnT=sum((r.lineas||[]).map(l=>l.dan));
+  const bt=comp?'PEDIDO COMPLETO ('+r.totRec+' de '+r.totPed+' piezas recibidas)':(llego?'PEDIDO LLEGÓ COMPLETO, CON OBSERVACIONES':'PEDIDO INCOMPLETO - recibidas '+r.totRec+' de '+r.totPed+' piezas, faltan '+(r.totPed-r.totRec));
+  doc.setFillColor.apply(doc,comp?[30,130,76]:(llego?[179,38,30]:[200,120,0]));doc.rect(14,y-4.5,W-28,8,'F');
+  doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.text(pdfT(bt),W/2,y+1,{align:'center'});
+  doc.setFont('helvetica','normal');doc.setTextColor(20,35,43);y+=9;
+  if(llego||dnT){doc.setFontSize(9);const nt='Llegaron todas las piezas pendientes, pero '+dnT+' pieza(s) vinieron dañadas o rotas: NO se reciben y quedan pendientes de reposición. Recibidas en buen estado: '+r.totRec+' de '+r.totPed+'.';const ln=doc.splitTextToSize(pdfT(nt),W-28);doc.text(ln,14,y);y+=ln.length*4.2+2;doc.setFontSize(10);}
+  y+=2;
+  doc.setFont('helvetica','bold');doc.text('Piezas recibidas en esta recepción',14,y);doc.setFont('helvetica','normal');y+=2;
+  doc.autoTable({startY:y,head:[['Partida','Referencia','Medidas (mm)','Pedidas','Buenas antes','Buenas hoy','Dañadas (no recibidas)','Observaciones']],body:(r.lineas||[]).map(l=>[pdfT(l.part+((l.reps&&l.reps.length)?'\n(reposicion: '+l.reps.join(', ')+')':'')),pdfT(l.ref),pdfT(l.ancho+' x '+l.alto),l.pedidas,l.antes,l.pzas,l.dan,pdfT(l.obs||'')]),
+    styles:{fontSize:8.5,cellPadding:1.8,textColor:[20,35,43],overflow:'linebreak'},headStyles:{fillColor:[11,95,122],textColor:255},alternateRowStyles:{fillColor:[245,248,249]},margin:{left:14,right:14},columnStyles:{3:{halign:'right'},4:{halign:'right'},5:{halign:'right'},6:{halign:'right'}}});
+  y=doc.lastAutoTable.finalY+8;
+  if(y>H-60){doc.addPage();y=20;}
+  doc.setFont('helvetica','bold');doc.text('Saldo del pedido',14,y);doc.setFont('helvetica','normal');y+=2;
+  doc.autoTable({startY:y,head:[['Partida','Pedidas','Recibidas en buen estado (acum.)','Pendientes']],body:(r.saldo||[]).map(s=>[pdfT(s.part),s.ped,s.acum,Math.max(0,s.ped-s.acum)]),
+    styles:{fontSize:8.5,cellPadding:1.6,textColor:[20,35,43]},headStyles:{fillColor:[11,95,122],textColor:255},alternateRowStyles:{fillColor:[245,248,249]},margin:{left:14,right:14},columnStyles:{1:{halign:'right'},2:{halign:'right'},3:{halign:'right'}}});
+  y=doc.lastAutoTable.finalY+8;
+  const fts=(r.lineas||[]).reduce((a,l)=>a.concat((l.fotos||[]).map(f=>({f:f,p:l.part}))),[]);
+  if(fts.length){
+    if(y>H-70){doc.addPage();y=20;}
+    doc.setFont('helvetica','bold');doc.text('Evidencia fotográfica de incidencias',14,y);doc.setFont('helvetica','normal');y+=4;
+    const bw=58,bh=44;let col=0;
+    fts.forEach(z=>{
+      if(y+bh+6>H-18){doc.addPage();y=20;col=0;}
+      try{const pr=doc.getImageProperties(z.f),k=Math.min(bw/pr.width,bh/pr.height),w=pr.width*k,h=pr.height*k,x=14+col*(bw+4);doc.addImage(z.f,'JPEG',x,y,w,h);doc.setFontSize(8);doc.text(pdfT('Partida '+z.p),x,y+h+3.5);doc.setFontSize(10);}catch(e){}
+      col++;if(col>=3){col=0;y+=bh+8;}
+    });
+    if(col>0)y+=bh+8;
+  }
+  if(y>H-62){doc.addPage();y=24;}
+  y+=6;doc.setFont('helvetica','bold');doc.text('Firma de recepción',14,y);doc.setFont('helvetica','normal');y+=3;
+  try{const pr=doc.getImageProperties(r.firma),k=Math.min(70/pr.width,26/pr.height);doc.addImage(r.firma,'PNG',14,y,pr.width*k,pr.height*k);}catch(e){}
+  y+=28;doc.setDrawColor(20,35,43);doc.line(14,y,90,y);y+=5;
+  doc.text(pdfT(r.firmaNom||''),14,y);y+=5;doc.setFontSize(9);doc.text(pdfT('Residente - recibió el '+fdate(r.fecha)),14,y);
+  pdfFoot(doc);return doc;
+}
+async function vidPdfSave(r){await crSave('recepcion-vidrio-'+r.folio+'-'+r.n+'.pdf',vidRecPdf(r).output('blob'));}
+
+/* ── detalle ── */
+function vidDetalle(x){
+  const rc=x.rec;
+  return '<div class="kv" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px">'+
+    '<div><span class="muted">Pedido / Partida</span><br><b class="mono">'+esc(x.folio)+' / '+esc(x.part)+'</b></div><div><span class="muted">Ancho × Alto</span><br><b>'+vidMed(x)+'</b></div><div><span class="muted">Piezas</span><br><b>'+esc(x.pzas)+'</b></div>'+
+    '<div><span class="muted">Estatus</span><br>'+vidPill(x.estado)+'</div><div><span class="muted">Referencia</span><br><b>'+esc(x.ref||'—')+'</b></div><div><span class="muted">Residente</span><br><b>'+esc(x.asigNom||x.asigEmail||'—')+'</b></div>'+
+    (x.folioOrig?'<div><span class="muted">Reposición del pedido</span><br><b class="mono">'+esc(x.folioOrig)+(x.partOrig?' / '+esc(x.partOrig):'')+'</b></div>':'')+'<div><span class="muted">Producto</span><br><b>'+esc(x.producto||'—')+'</b></div><div><span class="muted">Fecha del pedido</span><br><b>'+esc(x.fechaPdf||'—')+'</b></div></div>'+
+    '<div style="margin:6px 0"><b>Lista de piezas</b><div style="margin-top:4px;line-height:1.5">'+(x.lista&&x.lista.length?x.lista.map(esc).join('<br>'):'<span class="muted">—</span>')+(x.tipo?'<div style="font-weight:700;font-style:italic;margin-top:6px">'+esc(x.tipo)+'</div>':'')+'</div></div>'+
+    (x.croquis?'<div style="margin:10px 0"><b>Croquis</b><div style="margin-top:6px;text-align:center"><img src="'+x.croquis+'" alt="Croquis '+esc(vidKey(x))+'" style="max-width:100%;max-height:420px;border:1px solid var(--line);border-radius:8px;background:#fff"></div></div>':'<div class="muted" style="margin:10px 0">Sin croquis.</div>')+
+    (rc?'<div style="margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px"><b>Recepción registrada</b><div style="margin-top:4px">Recibidas: <b>'+esc(rc.pzas)+'</b> de '+esc(x.pzas)+' · Dañadas o rotas: <b>'+esc(rc.dan||0)+'</b> · Fecha: <b>'+fdate(rc.fecha)+'</b> · Recibió: <b>'+esc(rc.nom||'')+'</b>'+(rc.obs?'<div style="margin-top:4px">Observaciones: '+esc(rc.obs)+'</div>':'')+'</div></div>':'')+
+    ((x.hist&&x.hist.length)?'<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Historial</summary>'+x.hist.slice().reverse().map(h=>'<div class="sub">'+new Date(h.t).toLocaleString('es-MX')+' · '+esc(h.por||'')+' · '+esc(h.txt)+'</div>').join('')+'</details>':'');
+}
+/* ── acciones ── */
+function vidPdfPicked(el){
+  const f=el.files&&el.files[0];el.value='';if(!f||!vidCompras())return;
+  modal({title:'Leyendo PDF…',html:'<p id="vid-prog" style="margin:0">Leyendo páginas…</p>',noCancel:true,ok:'Cerrar',noFocus:true,onOk:()=>true});
+  (async()=>{
+    try{
+      const buf=await f.arrayBuffer(),ps=await vidParsePdf(buf,(n,t)=>{const e=$('vid-prog');if(e)e.textContent='Leyendo página '+n+' de '+t+'…';});
+      if(!ps.length){closeModal();modal({title:'No se encontraron partidas',html:'<p style="margin:0">El PDF no tiene páginas con el formato «Pedido FOLIO / PARTIDA». Puede capturar la partida a mano.</p>',ok:'Entendido',noCancel:true,onOk:()=>true});return;}
+      S.vidPrev=ps;vidPreview(f.name);
+    }catch(e){closeModal();modal({title:'No se pudo leer el PDF',html:'<p style="margin:0">'+esc((e&&e.message)||e)+'</p>',ok:'Entendido',noCancel:true,onOk:()=>true});}
+  })();
+}
+function vidLinkPlan(ps,fo){
+  const g=fo?vidPeds(vidVis()).find(z=>z.folio===fo):null;if(!g)return ps.map(()=>null);
+  const cov={};g.ps.forEach(r=>{cov[r.part]=r.pzas-(r.rec?r.rec.pzas:0)-sum(g.kids.filter(k=>k.partOrig===r.part).map(k=>k.pzas-(k.rec?k.rec.pzas:0)));});
+  return ps.map(p=>{const r=g.ps.find(z=>cov[z.part]>0&&String(z.ancho)===String(p.ancho)&&String(z.alto)===String(p.alto));if(!r)return null;cov[r.part]-=p.pzas;return r.part;});
+}
+function vidPrevLinks(){
+  const e=$('vp-fo');if(!e)return;const fo=e.value.replace(/\D/g,''),g=fo?vidPeds(vidVis()).find(z=>z.folio===fo):null,pl=vidLinkPlan(S.vidPrev,fo);
+  S.vidPrev.forEach((p,i)=>{const c=$('vp-lk-'+i);if(c)c.innerHTML=!fo?'<span class="muted">—</span>':(!g?'<span class="muted">Folio no encontrado</span>':(pl[i]?'Repone partida <b>'+esc(pl[i])+'</b> de '+esc(fo):'<span class="pill t-warn">Partida adicional del pedido '+esc(fo)+'</span>'));});
+  const h=$('vp-fh');if(h)h.textContent=!fo?'':(g?'Todo lo de este PDF quedará ligado al pedido '+fo+'; el residente y los avances se conservan.':'No existe un pedido con ese folio.');
+  const sel=$('vp-res');if(g&&sel&&g.asigEmail)sel.value=g.asigEmail;
+}
+function vidPreview(name){
+  const ps=S.vidPrev,ex=id=>(S.vid||[]).some(x=>x.id===id&&!x.cancelada);
+  const nuevas=ps.filter(p=>!ex('v'+p.folio+'-'+p.part)).length;
+  closeModal();
+  modal({title:'Partidas leídas del PDF',wide:true,ok:'Guardar '+nuevas+' partida(s)',onOk:async root=>{
+    const s=root.querySelector('#vp-res'),em=s.value,nom=s.options[s.selectedIndex]?(s.options[s.selectedIndex].dataset.n||''):'';
+    if(!em)return 'Seleccione al residente que recibirá este vidrio.';
+    const fo=root.querySelector('#vp-fo').value.replace(/\D/g,''),gO=fo?vidPeds(vidVis()).find(z=>z.folio===fo):null;
+    if(fo&&!gO)return 'No existe un pedido con el folio original '+fo+'. Verifique el folio o déjelo vacío.';
+    if(fo&&S.vidPrev.some(p=>p.folio===fo))return 'El folio original no puede ser el mismo folio de este PDF.';
+    const plan=vidLinkPlan(S.vidPrev,fo);
+    const nu=S.vidPrev.filter(p=>!ex('v'+p.folio+'-'+p.part));if(!nu.length)return 'Todas las partidas de este PDF ya estaban registradas.';
+    const bad=nu.find(p=>!p.ancho||!p.alto||!(p.pzas>0));
+    let n=0;for(const p of nu){const i=S.vidPrev.indexOf(p);await vidSave(vidNewRec(p,{email:em,nom:nom,fo:fo,po:plan[i]||''}));n++;}
+    S.vidPrev=null;toast('Se guardaron '+n+' partida(s) y se asignaron a '+nom+'.');render();return true;}
+   ,html:'<p class="muted" style="margin-top:0">Archivo: <b>'+esc(name||'')+'</b> · '+ps.length+' página(s) leída(s). Revise que los datos coincidan con el PDF.</p>'+
+   '<div class="f"><label for="vp-fo">¿Es reposición o faltante de un pedido anterior? Folio original <span class="muted">· opcional</span></label><input id="vp-fo" list="vp-fol" data-vpfo="1" inputmode="numeric" autocomplete="off" placeholder="Folio del pedido original"><datalist id="vp-fol">'+vidPeds(vidVis()).map(g=>'<option value="'+esc(g.folio)+'">').join('')+'</datalist><div id="vp-fh" class="muted" style="font-size:13px;margin-top:3px"></div></div>'+
+   '<div class="f"><label for="vp-res">Residente que recibirá este vidrio <i>*</i></label><select id="vp-res">'+vidResOpts('')+'</select></div>'+
+   '<div class="tw" style="max-height:48vh;overflow:auto"><table><thead><tr><th>Pedido / Partida</th><th>Referencia</th><th>Ancho × Alto</th><th class="num">Pzas</th><th>Tipo</th><th>Croquis</th><th>Se liga a</th><th></th></tr></thead><tbody>'+
+   ps.map((p,i)=>'<tr><td class="mono"><b>'+esc(p.folio)+'</b> / '+esc(p.part)+'</td><td>'+esc(p.ref||'—')+'</td><td>'+esc(p.ancho)+' × '+esc(p.alto)+'</td><td class="num">'+esc(p.pzas)+'</td><td>'+esc(p.tipo||p.producto||'—')+'</td><td>'+(p.croquis?'<img src="'+p.croquis+'" alt="" style="height:46px;border:1px solid var(--line);border-radius:4px;background:#fff">':'<span class="muted">—</span>')+'</td><td id="vp-lk-'+i+'"><span class="muted">—</span></td><td>'+(ex('v'+p.folio+'-'+p.part)?'<span class="pill t-warn">Ya registrada</span>':'')+'</td></tr>').join('')+'</tbody></table></div>'});
+}
+function vidFormModal(x){
+  const nuevo=!x;x=x||{folio:'',part:'',ref:'',producto:'',ancho:'',alto:'',pzas:1,lista:[],tipo:'',croquis:'',asigEmail:''};
+  S.vidTmpCroq=x.croquis||'';
+  modal({title:nuevo?'Agregar partida a mano':'Editar partida '+vidKey(x),wide:true,ok:'Guardar',html:
+   '<div class="grid"><div class="f"><label for="vf-fo">Pedido (folio) <i>*</i></label><input id="vf-fo" value="'+esc(x.folio)+'"'+(nuevo?'':' readonly')+' inputmode="numeric" autocomplete="off"></div>'+
+   '<div class="f"><label for="vf-pa">Partida <i>*</i></label><input id="vf-pa" value="'+esc(x.part)+'"'+(nuevo?'':' readonly')+' placeholder="001" autocomplete="off"></div>'+
+   '<div class="f"><label for="vf-an">Ancho (mm) <i>*</i></label><input id="vf-an" value="'+esc(x.ancho)+'" inputmode="decimal"></div><div class="f"><label for="vf-al">Alto (mm) <i>*</i></label><input id="vf-al" value="'+esc(x.alto)+'" inputmode="decimal"></div>'+
+   '<div class="f"><label for="vf-pz">Piezas <i>*</i></label><input id="vf-pz" type="number" min="1" step="1" value="'+esc(x.pzas)+'"></div><div class="f"><label for="vf-ref">Referencia (obra o ubicación)</label><input id="vf-ref" value="'+esc(x.ref)+'" autocomplete="off"></div>'+
+   '<div class="f"><label for="vf-pr">Producto</label><input id="vf-pr" value="'+esc(x.producto)+'" autocomplete="off"></div><div class="f"><label for="vf-ti">Tipo (ej. INSULADO)</label><input id="vf-ti" value="'+esc(x.tipo)+'" autocomplete="off"></div></div>'+
+   '<div class="f"><label for="vf-li">Lista de piezas <span class="muted">· una línea por renglón</span></label><textarea id="vf-li" rows="6">'+esc((x.lista||[]).join('\n'))+'</textarea></div>'+
+   '<div class="grid"><div class="f"><label for="vf-fo2">Folio original <span class="muted">· solo si es reposición o faltante de otro pedido</span></label><input id="vf-fo2" value="'+esc(x.folioOrig||'')+'" inputmode="numeric" autocomplete="off"></div><div class="f"><label for="vf-po">Partida original que repone <span class="muted">· opcional</span></label><input id="vf-po" value="'+esc(x.partOrig||'')+'" placeholder="002" autocomplete="off"></div></div>'+
+   '<div class="f"><label for="vf-res">Residente que recibirá <i>*</i></label><select id="vf-res">'+vidResOpts(x.asigEmail)+'</select></div>'+
+   '<div class="f"><label>Croquis <span class="muted">· imagen JPG o PNG, opcional</span></label><input id="vf-img" type="file" accept="image/*" data-vidimg="1"><div id="vf-prev" style="margin-top:6px">'+(x.croquis?'<img src="'+x.croquis+'" alt="" style="max-height:120px;border:1px solid var(--line);border-radius:6px;background:#fff">':'')+'</div></div>',
+   onOk:async root=>{
+    const g=i=>root.querySelector('#'+i).value.trim(),fo=g('vf-fo').replace(/\D/g,''),pa=String(g('vf-pa').replace(/\D/g,'')||'').padStart(3,'0'),an=g('vf-an'),al=g('vf-al'),pz=Number(g('vf-pz'));
+    const s=root.querySelector('#vf-res'),em=s.value,nom=s.options[s.selectedIndex]?(s.options[s.selectedIndex].dataset.n||''):'';
+    const fo2=g('vf-fo2').replace(/\D/g,''),po2=fo2&&g('vf-po')?String(g('vf-po').replace(/\D/g,'')).padStart(3,'0'):'';
+    if(fo2&&fo2===fo)return 'El folio original no puede ser el mismo folio de la partida.';
+    if(!fo)return 'Escriba el folio del pedido.';if(!g('vf-pa'))return 'Escriba el número de partida.';if(!an||!al)return 'Escriba el ancho y el alto.';if(!(pz>0))return 'Las piezas deben ser mayores a cero.';if(!em)return 'Seleccione al residente.';
+    const lista=root.querySelector('#vf-li').value.split('\n').map(t=>t.trim()).filter(Boolean);
+    if(nuevo){const id='v'+fo+'-'+pa;if((S.vid||[]).some(z=>z.id===id&&!z.cancelada))return 'La partida '+fo+'/'+pa+' ya está registrada.';
+      const r=vidNewRec({folio:fo,part:pa,ref:g('vf-ref'),producto:g('vf-pr'),ancho:an,alto:al,pzas:pz,lista:lista,tipo:g('vf-ti'),croquis:S.vidTmpCroq||''},{email:em,nom:nom,fo:fo2,po:po2});await vidSave(r);}
+    else{const r=clone(x);Object.assign(r,{folioOrig:fo2,partOrig:po2,ref:g('vf-ref'),producto:g('vf-pr'),ancho:an,alto:al,pzas:pz,lista:lista,tipo:g('vf-ti'),croquis:S.vidTmpCroq||r.croquis||'',asigEmail:em.toLowerCase(),asigNom:nom});
+      if(r.rec)r.estado=vidEstado(r,r.rec.pzas,r.rec.dan);vidH(r,'Partida editada por Compras');await vidSave(r);}
+    render();return true;}});
+}
+function vidEstado(x,rec,dan){return rec>=x.pzas?'recibido':(dan>0?'incidencia':(rec>0?'parcial':'pendiente'));}
+/* ¿llegó todo lo pendiente en esa recepción (aunque parte venga dañada)? */
+function vidLlego(r){return (r.saldo||[]).every(s=>{const l=(r.lineas||[]).find(z=>z.part===s.part),pb=s.ped-(l?l.antes:s.acum);return pb<=0||(l&&l.pzas+l.dan>=pb);});}
+
+/* ── descargas del reporte (PDF y Excel): respetan búsqueda y filtros; el residente solo ve lo suyo ── */
+function vidRepData(){
+  const gs=vidFiltPeds(),peds=[],pars=[],recs=[];
+  gs.forEach(g=>{
+    peds.push([g.folio,g.kidFolios.join(', '),g.refs.join(', '),g.asigNom,g.ps.length+g.kids.length,g.ped,g.rec,Math.max(0,g.ped-g.rec),g.dan,VID_PED[g.estado][0]+(g.dan?' (con incidencia)':''),g.recs.length]);
+    g.ps.concat(g.kids).forEach(x=>pars.push([g.folio,x.folio,x.part,x.partOrig?'Repone '+x.partOrig:'',x.ref||'',x.ancho,x.alto,x.pzas,x.rec?x.rec.pzas:0,x.rec?(x.rec.dan||0):0,Math.max(0,x.pzas-(x.rec?x.rec.pzas:0)),VID_EST[x.estado][0],x.tipo||x.producto||'',(x.lista||[]).join(' | ')]));
+    g.recs.forEach(r=>(r.lineas||[]).forEach(l=>recs.push(['REC-'+r.folio+'-'+r.n,r.folio,r.fecha,l.part,l.pedidas,l.antes,l.pzas,l.dan,l.obs||'',(l.fotos||[]).length,r.firmaNom||'',r.estadoPed==='completo'?'Completo':'Incompleto'])));
+  });
+  return {peds:peds,pars:pars,recs:recs,n:gs.length};
+}
+const VID_H={peds:['Pedido (folio)','Folios de reposición','Referencias','Residente','Partidas','Piezas pedidas','Recibidas en buen estado','Pendientes','Dañadas','Estatus','Recepciones'],
+  pars:['Pedido','Folio templadora','Partida','Reposición','Referencia','Ancho','Alto','Pedidas','Recibidas','Dañadas','Pendientes','Estatus','Tipo / producto','Lista de piezas'],
+  recs:['Recepción','Pedido','Fecha','Partida','Pedidas','Buenas antes','Buenas recibidas','Dañadas (no recibidas)','Observaciones','Fotos','Firmó','Pedido quedó']};
+function vidRepXlsx(){
+  const X=window.XLSX;if(!X)throw new Error('No se cargó el generador de Excel. Recargue la página.');
+  const d=vidRepData(),wb=X.utils.book_new();
+  [['Pedidos',VID_H.peds,d.peds],['Partidas',VID_H.pars,d.pars],['Recepciones',VID_H.recs,d.recs]].forEach(z=>{
+    const ws=X.utils.aoa_to_sheet([z[1]].concat(z[2]));ws['!cols']=z[1].map((h,i)=>({wch:Math.min(46,Math.max(11,String(h).length+2,...z[2].slice(0,60).map(r=>String(r[i]==null?'':r[i]).length+2)))}));
+    if(z[2].length)ws['!autofilter']={ref:X.utils.encode_range({s:{r:0,c:0},e:{r:z[2].length,c:z[1].length-1}})};X.utils.book_append_sheet(wb,ws,z[0]);});
+  return X.write(wb,{bookType:'xlsx',type:'array'});
+}
+function vidRepPdf(){
+  const J=window.jspdf&&window.jspdf.jsPDF;if(!J)throw new Error('No se cargó el generador de PDF. Recargue la página.');
+  const doc=new J({orientation:'landscape',unit:'mm',format:'letter'});
+  if(typeof doc.autoTable!=='function')throw new Error('No se cargó el generador de tablas del PDF. Recargue la página.');
+  const d=vidRepData(),flt=[S.vq?'Folio/búsqueda: '+S.vq:'',S.vest?'Estatus: '+S.vest:'',S.vref?'Referencia: '+S.vref:''].filter(Boolean).join(' · ')||'Sin filtros';
+  let y=pdfHead(doc,'Recepción de vidrio - reporte',d.n+' pedido(s) · '+flt);
+  const st={fontSize:8,cellPadding:1.6,textColor:[20,35,43],overflow:'linebreak'},hs={fillColor:[11,95,122],textColor:255},al={fillColor:[245,248,249]};
+  const T=r=>r.map(v=>pdfT(v==null?'':v));
+  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('Resumen por pedido',14,y);doc.setFont('helvetica','normal');
+  doc.autoTable({startY:y+2,head:[VID_H.peds.map(pdfT)],body:d.peds.map(T),styles:st,headStyles:hs,alternateRowStyles:al,margin:{left:10,right:10}});
+  y=doc.lastAutoTable.finalY+8;if(y>150){doc.addPage();y=20;}
+  doc.setFont('helvetica','bold');doc.text('Detalle por partida',14,y);doc.setFont('helvetica','normal');
+  const pc=[0,1,2,3,4,5,6,7,8,9,10,11,12];
+  doc.autoTable({startY:y+2,head:[pc.map(i=>pdfT(VID_H.pars[i]))],body:d.pars.map(r=>T(pc.map(i=>r[i]))),styles:st,headStyles:hs,alternateRowStyles:al,margin:{left:10,right:10}});
+  if(d.recs.length){y=doc.lastAutoTable.finalY+8;if(y>150){doc.addPage();y=20;}
+    doc.setFont('helvetica','bold');doc.text('Recepciones firmadas',14,y);doc.setFont('helvetica','normal');
+    doc.autoTable({startY:y+2,head:[VID_H.recs.map(pdfT)],body:d.recs.map(T),styles:st,headStyles:hs,alternateRowStyles:al,margin:{left:10,right:10}});}
+  pdfFoot(doc);return doc;
+}
+function vidCsv(){
+  const rs=vidFilt(),q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const head=['Pedido (folio original)','Folio templadora','Partida','Referencia','Dirección','Producto','Tipo','Ancho','Alto','Piezas pedidas','Residente','Estatus','Piezas recibidas','Piezas dañadas','Fecha de recepción','Observaciones','Lista de piezas'];
+  const lines=[head.map(q).join(',')].concat(rs.map(x=>[x.folioOrig||x.folio,x.folio,x.part,x.ref,x.direccion,x.producto,x.tipo,x.ancho,x.alto,x.pzas,x.asigNom,VID_EST[x.estado][0],x.rec?x.rec.pzas:'',x.rec?x.rec.dan||0:'',x.rec?x.rec.fecha:'',x.rec?x.rec.obs:'',(x.lista||[]).join(' | ')].map(q).join(',')));
+  return '\ufeff'+lines.join('\r\n');
+}
+Object.assign(A,{
+  vidflt(el){S.vest=el.dataset.k||'';S.vq='';S.vres='';S.vref='';render();},
+  vidver(el){const x=(S.vid||[]).find(z=>z.id===el.dataset.id);if(!x)return;
+    modal({title:'Partida '+vidKey(x),wide:true,html:vidDetalle(x),ok:vidCompras()?'Editar partida':'Volver al pedido',noCancel:false,
+      onOk:()=>{if(vidCompras()){setTimeout(()=>vidFormModal(x),0);return true;}setTimeout(()=>A.vidped({dataset:{folio:x.folio}}),0);return true;}});},
+  viddel(el){
+    if(S.role!=='sistemas')return;const k=el.dataset.k;let ids=[],txt='';
+    if(k==='ped'){const fo=el.dataset.folio;ids=(S.vid||[]).filter(x=>vidKeyOf(x)===fo).map(x=>x.id);txt='el pedido '+fo+' completo (incluye sus folios de reposición): '+(S.vid||[]).filter(x=>vidKeyOf(x)===fo&&x.kind!=='recepcion').length+' partida(s) y '+(S.vid||[]).filter(x=>x.kind==='recepcion'&&x.folio===fo).length+' recepción(es) firmada(s)';}
+    else{const x=(S.vid||[]).find(z=>z.id===el.dataset.id);if(!x)return;ids=[x.id];txt=x.kind==='recepcion'?'la recepción firmada REC-'+x.folio+'-'+x.n+' (el avance de las partidas no se modifica)':'la partida '+x.folio+'/'+x.part;}
+    if(!ids.length)return;
+    modal({title:'Eliminar registros',ok:'Sí, eliminar',html:'<p style="margin:0">Se eliminará <b>'+esc(txt)+'</b>. Esta acción no se puede deshacer.</p>',onOk:async()=>{
+      const errs=[];for(const id of ids){try{if(S.mode==='cloud'&&vidColl)await vidColl.doc(id).delete();S.vid=(S.vid||[]).filter(x=>x.id!==id);}catch(e){errs.push(id+': '+((e&&(e.message||e.code))||e));}}
+      try{bitWrite({accion:'eliminar',usuarioId:'',userNom:'Recepción de vidrio',txt:'Eliminó '+txt});}catch(e){}
+      render();if(errs.length)return 'No se pudo eliminar: '+errs.join(' | ');return true;}});},
+  async vidrpdf(){try{if(!vidVis().length)return toast('No hay información para descargar.');await crSave('recepcion-vidrio-reporte-'+todayISO()+'.pdf',vidRepPdf().output('blob'));}catch(e){toast('No se pudo descargar: '+((e&&e.message)||e));}},
+  async vidrxls(){try{if(!vidVis().length)return toast('No hay información para descargar.');await crSave('recepcion-vidrio-reporte-'+todayISO()+'.xlsx',new Blob([vidRepXlsx()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));}catch(e){toast('No se pudo descargar: '+((e&&e.message)||e));}},
+  vidped(el){const g=vidPeds(vidVis()).find(z=>z.folio===el.dataset.folio);if(g)vidPedModal(g);},
+  vidrecped(el){const g=vidPeds(vidVis()).find(z=>z.folio===el.dataset.folio);if(g&&S.role==='residente')vidRecModal(g);},
+  vidfx(el){const a=(S.vidFotos||{})[el.dataset.part];if(a){a.splice(Number(el.dataset.i),1);vidFotoPrev(el.dataset.part);}},
+  vidsigclr(){const c=$('vid-sig');if(c){c.getContext('2d').clearRect(0,0,c.width,c.height);S.vidSig=false;}},
+  async vidpdfv(el){const r=(S.vid||[]).find(z=>z.id===el.dataset.id);if(!r)return;try{await pvShow('Recepción REC-'+r.folio+'-'+r.n,vidRecPdf(r).output('arraybuffer'));}catch(e){toast('No se pudo generar el PDF: '+((e&&e.message)||e));}},
+  async vidpdf(el){const r=(S.vid||[]).find(z=>z.id===el.dataset.id);if(!r)return;try{await vidPdfSave(r);}catch(e){toast('No se pudo descargar: '+((e&&e.message)||e));}},
+  vidmanual(){if(vidCompras())vidFormModal(null);},
+  async vidcsv(){try{const dl=(typeof claude!=='undefined'&&claude.use)?await claude.use('downloads'):null;if(!dl)throw new Error('La descarga no está disponible aquí. Abra la app desde su enlace publicado.');
+    await dl.save({filename:'recepcion-vidrio-'+todayISO()+'.csv',data:new Blob([vidCsv()],{type:'text/csv;charset=utf-8'})});}catch(e){toast('No se pudo descargar: '+((e&&e.message)||e));}}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;if(!t||!t.dataset)return;
+  if(t.dataset.vidpdf){vidPdfPicked(t);return;}
+  if(t.dataset.vidfoto&&t.files&&t.files.length){const part=t.dataset.vidfoto,fs=[].slice.call(t.files);t.value='';S.vidFotos=S.vidFotos||{};const arr=S.vidFotos[part]=S.vidFotos[part]||[];
+    (async()=>{for(const f of fs){if(arr.length>=4)break;const d=await vidImgData(f,1000);if(d)arr.push(d);}vidFotoPrev(part);})();return;}
+  if(t.dataset.vidimg&&t.files&&t.files[0]){const f=t.files[0],img=new Image(),u=URL.createObjectURL(f);img.onload=()=>{const m=1000,k=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.drawImage(img,0,0,c.width,c.height);S.vidTmpCroq=c.toDataURL('image/jpeg',0.8);URL.revokeObjectURL(u);const p=$('vf-prev');if(p)p.innerHTML='<img src="'+S.vidTmpCroq+'" alt="" style="max-height:120px;border:1px solid var(--line);border-radius:6px;background:#fff">';};img.src=u;return;}
+  if(t.dataset.vid&&t.tagName==='SELECT'){S[t.dataset.vid]=t.value;render();}
+});
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.vpfo){vidPrevLinks();return;}if(t&&t.dataset&&t.dataset.vid==='vq'){S.vq=t.value;const b=$('vid-body');if(b)b.innerHTML=vidBody();}});
+
 function planH(m,txt){m.hist=(m.hist||[]).concat([{t:Date.now(),uid:myId,nom:planMe(),txt:txt}]);}
 function planNotif(m,ev,titulo,desc,roles,uid){
   const o={ev:ev,prio:'media',mod:'Plan de obra',titulo:titulo,desc:desc,folio:m.folio,ref:null,rt:S.role};const out=[];
@@ -6801,6 +7283,7 @@ async function boot(){
     try{nomColl=db.collection('nominas');}catch(e){nomColl=null;}
     try{proyColl=db.collection('proyectos');}catch(e){proyColl=null;}
     try{planColl=db.collection('plan_obra');planCfgColl=db.collection('plan_cfg');}catch(e){planColl=null;planCfgColl=null;}
+    try{vidColl=db.collection('vidrio_recep');}catch(e){vidColl=null;}
     try{pregColl=db.collection('proy_reg');}catch(e){pregColl=null;}
     try{matColl=db.collection('proy_mat');}catch(e){matColl=null;}
     try{tarColl=db.collection('tareas');anColl=db.collection('anuncios');anEntColl=db.collection('anuncios_enterados');}catch(e){anColl=null;anEntColl=null;}
