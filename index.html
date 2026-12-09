@@ -628,7 +628,7 @@ function tabCount(k){
   const R=S.role;
   if(k==='repos'){try{return Vp().filter(repAtender).length;}catch(e){return 0;}}
   if(k==='vidrio'){try{return S.role==='residente'?vidPeds(vidVis()).filter(g=>g.estado!=='completo'&&vidPuedeRec(g)).length:0;}catch(e){return 0;}}
-  if(k==='plan'){try{return S.role==='direccion'?(S.plan||[]).filter(m=>!m.cancelada&&m.estado==='pendiente').length:(S.role==='residente'?(S.plan||[]).filter(m=>!m.cancelada&&m.creatorId===myId&&m.estado==='borrador'&&m.devolucion).length:0);}catch(e){return 0;}}
+  if(k==='plan'){try{return (S.role==='direccion'||planAut())?(S.plan||[]).filter(m=>!m.cancelada&&m.estado==='pendiente').length:(S.role==='residente'?(S.plan||[]).filter(m=>!m.cancelada&&m.creatorId===myId&&m.estado==='borrador'&&m.devolucion).length:0);}catch(e){return 0;}}
   if(k==='tareasm'){try{return (S.tareas||[]).filter(t=>tarMine(t)&&t.estado!=='terminada'&&(tarEst(t)[0]==='VENCIDO'||t.estado==='asignada')).length;}catch(e){return 0;}}
   if(k==='tareas'){try{return tarAdm()?tarVis().filter(t=>t.mod).length:0;}catch(e){return 0;}}
   if(k==='notif'){try{return nAll().filter(n=>!nRead(n)).length;}catch(e){return 0;}}
@@ -5197,6 +5197,8 @@ function planBuckets(ms,a,b){
 }
 const planMe=()=>(S.me&&(S.me.nombre||S.me.email))||ROLES[S.role]||'';
 const planAdm=()=>S.role==='direccion';
+const PLAN_AUTORIZA=['julio.estrada@catraar.com'];
+const planAut=()=>S.role==='direccion'||(S.role==='residente'&&PLAN_AUTORIZA.indexOf(String(curEmail()||'').toLowerCase())>=0);
 const PLAN_LIDERES=['julio.estrada@catraar.com'];
 const planLider=()=>S.role==='residente'&&PLAN_LIDERES.indexOf(String(S.myEmail||'').toLowerCase())>=0;
 function planVis(){return (S.plan||[]).filter(m=>!m.cancelada&&(S.role==='residente'?(m.creatorId===myId||planLider()):(S.role==='auditor'||S.role==='direccion')));}
@@ -6718,8 +6720,8 @@ function planSmart(m){
    ['R · Relevante','Contribuye al cumplimiento del programa general de obra de '+m.proyecto+'.'+(m.crit?' Criterio de cumplimiento: '+m.crit:'')],
    ['T · Temporal','Del '+fdate(m.fIni)+' al '+fdate(m.fFin)+' ']];
 }
-function planDistrib(fIni,fFin,cant,pers,dom){
-  const dias=[];for(let f=fIni;f<=fFin;f=pAdd(f,1)){if(pDow(f)<6||dom)dias.push(f);}
+function planDistrib(fIni,fFin,cant,pers,dom,ex){
+  const dias=[];for(let f=fIni;f<=fFin;f=pAdd(f,1)){if((pDow(f)<6||dom)&&!(ex&&ex.has(f)))dias.push(f);}
   if(!dias.length)return[];const base=Math.floor(cant/dias.length*100)/100;let acc=0;
   return dias.map((f,i)=>{const p=i===dias.length-1?Math.round((cant-acc)*100)/100:base;acc+=p;return{f:f,prog:p,pp:pers,ejec:'',pr:'',obs:'',imp:'',evid:[]};});
 }
@@ -6960,7 +6962,7 @@ function planHtml(){
       if(nv.length){nv.forEach(m=>{S.plAl[m.id]=1;});setTimeout(()=>{try{modal({title:'⚠ Meta incumplida',html:'<p style="margin-top:0">'+(nv.length===1?'La meta <b>'+esc(nv[0].act)+'</b> ('+esc(nv[0].proyecto)+') terminó su periodo el '+fdate(nv[0].fFin)+' sin concluirse.':'Tiene <b>'+nv.length+' metas</b> cuyo periodo terminó sin concluirse.')+'</p><p>Debe cambiar la fecha de término, escribir la justificación y responder <b>¿qué se hará diferente para cumplirla?</b></p>',ok:'Reprogramar ahora',onOk:()=>{setTimeout(()=>planReprogModal(nv[0]),30);return true;}});}catch(e){}},80);}
     }
   }
-  if(planAdm()&&S.plv==='res'){
+  if(planAut()&&S.plv==='res'){
     const pen=planVis().filter(m=>m.estado==='pendiente').sort((x,y)=>String(x.fIni).localeCompare(String(y.fIni)));
     h+='<div class="card" style="border-left:6px solid var(--warn)"><div class="row" style="justify-content:space-between"><b style="font-size:16px">Actividades por autorizar</b><span class="pill '+(pen.length?'t-warn':'t-ok')+'">'+(pen.length?pen.length+' pendiente'+(pen.length===1?'':'s'):'Todo al corriente')+'</span></div>'+
      (pen.length?'<div class="muted" style="font-size:13px;margin:2px 0 8px">Revise cada meta y autorícela o devuélvala al residente con el motivo. No depende del periodo seleccionado.</div><div class="stack">'+pen.map(m=>{const x=planMet(m);return '<div class="card" style="margin:0;padding:12px;background:var(--surface-2)"><div class="row" style="justify-content:space-between;align-items:flex-start"><div style="min-width:0"><div class="muted mono" style="font-size:12px">'+esc(m.folio)+'</div><div class="req-title">'+esc(m.act)+(m.cuadNom?' <span class="pill t-info" style="vertical-align:2px">'+esc(m.cuadNom)+'</span>':'')+'</div><div class="req-meta">'+esc(m.proyecto)+' · '+esc(m.ubic||'—')+' · '+esc(m.creatorNom||'')+'<br>'+fdate(m.fIni)+' – '+fdate(m.fFin)+' · <b>'+pnf(x.cant)+' '+esc(m.uni||'')+'</b> · '+pnf(m.pers||0)+' persona(s) · '+pnf(m.cuad||0)+' cuadrilla(s) · Viabilidad '+ppc(x.viab.pct)+'</div></div><div class="row"><button class="btn sm" data-act="planver" data-id="'+m.id+'">Ver meta</button><button class="btn sm primary" data-act="planaut" data-id="'+m.id+'">Autorizar</button><button class="btn sm danger" data-act="plandev" data-id="'+m.id+'">Devolver</button></div></div></div>';}).join('')+'</div>':'<div class="muted" style="font-size:13px;margin-top:4px">No hay metas esperando autorización.</div>')+'</div>';
@@ -7001,7 +7003,7 @@ function planHtml(){
       '<button class="btn sm" data-act="planver" data-id="'+m.id+'">Ver meta e indicadores</button>'+(mine&&res&&venc?'<button class="btn sm danger" data-act="planreprog" data-id="'+m.id+'">Reprogramar meta</button>':'')+(mine&&res&&planPuedeAdel(m)?'<button class="btn sm" data-act="planadel" data-id="'+m.id+'">Adelantar actividad</button>':'')+(mine&&res?'<button class="btn sm" data-act="plandup" data-id="'+m.id+'">Duplicar (otra cuadrilla)</button>':'')+
       (mine&&res&&m.estado==='borrador'?'<button class="btn sm" data-act="planedit" data-id="'+m.id+'">Editar</button><button class="btn sm" data-act="plandist" data-id="'+m.id+'">Distribución diaria</button><button class="btn sm" data-act="planviab" data-id="'+m.id+'">Validar viabilidad</button><button class="btn sm primary" data-act="planenv" data-id="'+m.id+'">Enviar a autorización</button><button class="btn sm danger" data-act="plandel" data-id="'+m.id+'">Eliminar</button>':'')+
       (mine&&res&&(m.estado==='autorizado'||m.estado==='ejecucion')?'<button class="btn sm primary" data-act="planavance" data-id="'+m.id+'">Avance diario</button>':'')+
-      (planAdm()&&m.estado==='pendiente'?'<button class="btn sm primary" data-act="planaut" data-id="'+m.id+'">Autorizar</button><button class="btn sm danger" data-act="plandev" data-id="'+m.id+'">Devolver</button>':'')+
+      (planAut()&&m.estado==='pendiente'?'<button class="btn sm primary" data-act="planaut" data-id="'+m.id+'">Autorizar</button><button class="btn sm danger" data-act="plandev" data-id="'+m.id+'">Devolver</button>':'')+
      '</div></div>';});
   return h+'</div>';
 }
@@ -7106,34 +7108,33 @@ async function planImgData(f){
 
 const planPuedeAdel=m=>(m.estado==='autorizado'||m.estado==='ejecucion')&&m.fFin>=tarHoy()&&planMet(m).pend>0.0001;
 function planAdelModal(m){
-  const x=planMet(m),hoy=tarHoy(),iniMin=m.fIni>hoy?hoy:m.fIni,iniFija=m.fIni<=hoy;
+  const x=planMet(m),hoy=tarHoy(),iniMin=pAdd(hoy,-4);
   modal({title:'Adelantar actividad · '+m.folio,wide:true,ok:'Guardar adelanto',html:
    '<div class="pl-alert" style="margin-bottom:10px">'+esc(m.act)+' · '+esc(m.proyecto)+'<br>Programada del '+fdate(m.fIni)+' al '+fdate(m.fFin)+' · ejecutado '+pnf(x.ejec)+' de '+pnf(x.cant)+' '+esc(m.uni||'')+' · pendiente <b>'+pnf(x.pend)+'</b></div>'+
-   '<div class="grid"><div class="f"><label for="ad-i">Nueva fecha de inicio'+(iniFija?' <span class="muted">(ya inició)</span>':'')+'</label><input id="ad-i" type="date" min="'+iniMin+'" max="'+m.fIni+'" value="'+m.fIni+'"'+(iniFija?' disabled':'')+'></div>'+
-   '<div class="f"><label for="ad-f">Nueva fecha de término <i>*</i></label><input id="ad-f" type="date" min="'+hoy+'" max="'+m.fFin+'" value="'+m.fFin+'"></div>'+
+   '<div class="grid"><div class="f"><label for="ad-i">Nueva fecha de inicio</label><input id="ad-i" type="date" min="'+iniMin+'" max="'+m.fIni+'" value="'+m.fIni+'"></div>'+
+   '<div class="f"><label for="ad-f">Nueva fecha de término <i>*</i></label><input id="ad-f" type="date" min="'+iniMin+'" max="'+m.fFin+'" value="'+m.fFin+'"></div>'+
    '<div class="f"><label for="ad-p">Personal para lo que falta</label><input id="ad-p" type="number" min="1" step="1" value="'+esc(m.pers||'')+'"></div></div>'+
    '<div class="f"><label for="ad-j">Justificación: ¿por qué se cambia el plan? <i>*</i></label><textarea id="ad-j" rows="3" maxlength="600" placeholder="Ej.: se liberó el tramo antes de lo previsto, el material llegó anticipado, se cuenta con más personal, etc."></textarea></div>'+
-   '<p class="muted" style="font-size:13px">Lo pendiente se redistribuye en los días hábiles entre las nuevas fechas. Lo ya ejecutado se conserva. El cambio queda en el historial y se avisa a Dirección y Auditoría.</p>',
+   '<p class="muted" style="font-size:13px">Puede adelantar a una fecha anterior a hoy (hasta 5 días: hoy y los 4 anteriores) para reportar el avance de días pasados. Lo pendiente se redistribuye en los días hábiles entre las nuevas fechas; los días con avance ya capturado se conservan. El cambio queda en el historial y se avisa a Dirección y Auditoría.</p>',
    onOk:async root=>{
-     const g=id=>root.querySelector('#'+id),fi=iniFija?m.fIni:(g('ad-i').value||m.fIni),ff=g('ad-f').value,j=g('ad-j').value.trim(),pe=parseInt(g('ad-p').value,10);
+     const g=id=>root.querySelector('#'+id),fi=g('ad-i').value||m.fIni,ff=g('ad-f').value,j=g('ad-j').value.trim(),pe=parseInt(g('ad-p').value,10);
      root.querySelectorAll('.pl-bad').forEach(e=>e.classList.remove('pl-bad'));const falta=[];
      if(!ff){falta.push('Nueva fecha de término');g('ad-f').classList.add('pl-bad');}if(!j){falta.push('Justificación');g('ad-j').classList.add('pl-bad');}
      if(falta.length)return 'Falta capturar: '+falta.join(', ')+'.';
      if(fi>m.fIni)return 'La nueva fecha de inicio debe ser igual o anterior a la programada ('+fdate(m.fIni)+').';
-     if(!iniFija&&fi<hoy)return 'La nueva fecha de inicio no puede ser anterior a hoy.';
+     if(fi<iniMin)return 'La nueva fecha de inicio no puede ser anterior al '+fdate(iniMin)+' (máximo 5 días: hoy y los 4 anteriores).';
      if(ff>m.fFin)return 'Para adelantar, la fecha de término debe ser igual o anterior a la programada ('+fdate(m.fFin)+').';
-     if(ff<hoy)return 'La nueva fecha de término no puede ser anterior a hoy.';
      if(ff<fi)return 'La fecha de término no puede ser anterior al inicio.';
      if(fi===m.fIni&&ff===m.fFin)return 'No hay adelanto: cambie la fecha de inicio o la de término.';
      if(j.length<15)return 'Explique con más detalle la justificación del cambio.';
-     const x2=clone(m),cerr=z=>z.f<hoy||(z.f===hoy&&z.ejec!==''&&z.ejec!=null);
+     const x2=clone(m),rep0=z=>z.ejec!==''&&z.ejec!=null;
      const snap=(x2.dias||[]).map(z=>({f:z.f,prog:z.prog}));
-     const keep=(x2.dias||[]).filter(cerr).map(z=>Object.assign({},z,{progOrig:z.progOrig!=null?z.progOrig:z.prog,prog:+z.ejec||0}));
+     const keep=(x2.dias||[]).filter(rep0).map(z=>Object.assign({},z,{progOrig:z.progOrig!=null?z.progOrig:z.prog,prog:+z.ejec||0}));
+     if(keep.some(z=>z.f<fi||z.f>ff))return 'Hay avance ya capturado fuera de las nuevas fechas ('+keep.filter(z=>z.f<fi||z.f>ff).map(z=>fdate(z.f)).join(', ')+'). Incluya esos días en el rango.';
      const pend=Math.max(0,Math.round((x2.cant-sum(keep.map(z=>+z.ejec||0)))*100)/100);
-     let ini=fi>hoy?fi:hoy;if(keep.length&&keep[keep.length-1].f>=hoy)ini=pAdd(hoy,1);if(ini<fi)ini=fi;
-     const nuevos=planDistrib(ini,ff,pend,pe>0?pe:(x2.pers||0),!!x2.dom);
-     if(!nuevos.length)return 'Las nuevas fechas no incluyen días hábiles. Elija otras fechas.';
-     x2.dias=keep.concat(nuevos);x2.fFin=ff;if(!iniFija)x2.fIni=fi;if(pe>0)x2.pers=pe;
+     const nuevos=planDistrib(fi,ff,pend,pe>0?pe:(x2.pers||0),!!x2.dom,new Set(keep.map(z=>z.f)));
+     if(!nuevos.length&&pend>0)return 'Las nuevas fechas no incluyen días hábiles disponibles. Elija otras fechas.';
+     x2.dias=keep.concat(nuevos).sort((a,b)=>a.f<b.f?-1:1);x2.fFin=ff;x2.fIni=fi;if(pe>0)x2.pers=pe;
      x2.reprog=(x2.reprog||[]).concat([{t:Date.now(),uid:myId,nom:planMe(),tipo:'adelanto',fIniAnt:m.fIni,fIni:x2.fIni,fFinAnt:m.fFin,fFin:ff,just:j,dif:'',pend:pend,snap:snap}]);
      planH(x2,'Actividad adelantada: '+fdate(m.fIni)+' – '+fdate(m.fFin)+' → '+fdate(x2.fIni)+' – '+fdate(ff)+'. Justificación: '+j);
      try{await planSave(x2);}catch(e){return 'No se pudo guardar: '+((e&&e.message)||e);}
@@ -7245,14 +7246,14 @@ Object.assign(A,{
     modal({title:'Enviar a autorización',ok:'Enviar',html:'<p style="margin-top:0">«<b>'+esc(m.act)+'</b>» · viabilidad '+ppc(v.pct)+(v.no?' · <b>'+v.no+' punto(s) con impedimento</b>':'')+'. Una vez autorizada, la meta original no podrá modificarse sin solicitar un cambio.</p>',
      onOk:async()=>{const x=clone(m);x.estado='pendiente';x.devolucion='';planH(x,'Enviada a autorización');await planSave(x);const i=S.plan.findIndex(z=>z.id===x.id);if(i>=0)S.plan[i]=x;
       planNotif(x,'plan_pendiente','Plan de obra pendiente de autorización',x.act+' · '+x.proyecto+' · '+planMe(),['direccion']);render();return true;}});},
-  planaut(el){const m=S.plan.find(x=>x.id===el.dataset.id);if(!m||m.estado!=='pendiente'||!planAdm())return;
+  planaut(el){const m=S.plan.find(x=>x.id===el.dataset.id);if(!m||m.estado!=='pendiente'||!planAut())return;
     modal({title:'Autorizar meta · '+m.folio,ok:'Autorizar',html:'<p style="margin-top:0"><b>'+esc(m.act)+'</b> · '+esc(m.proyecto)+' · '+pnf(m.cant)+' '+esc(m.uni)+' · viabilidad '+ppc(planViab(m).pct)+'</p>'+planSmart(m).map(r=>'<p style="margin:3px 0"><b>'+r[0]+':</b> '+esc(r[1])+'</p>').join(''),
      onOk:async()=>{const x=clone(m);x.estado='autorizado';x.aut={uid:myId,nom:planMe(),t:Date.now()};planH(x,'Meta autorizada');await planSave(x);const i=S.plan.findIndex(z=>z.id===x.id);if(i>=0)S.plan[i]=x;
       planNotif(x,'plan_autorizado','Meta autorizada',x.act+' · '+x.proyecto,null,x.creatorId);render();return true;}});},
-  plandev(el){const m=S.plan.find(x=>x.id===el.dataset.id);if(!m||m.estado!=='pendiente'||!planAdm())return;
+  plandev(el){const m=S.plan.find(x=>x.id===el.dataset.id);if(!m||m.estado!=='pendiente'||!planAut())return;
     modal({title:'Devolver meta · '+m.folio,ok:'Devolver',html:'<div class="f"><label for="pd-m">Motivo <i>*</i></label><textarea id="pd-m" rows="3" maxlength="400"></textarea></div>',
-     onOk:async root=>{const mot=root.querySelector('#pd-m').value.trim();if(mot.length<3)return 'Escriba el motivo de la devolución.';const x=clone(m);x.estado='borrador';x.devolucion=mot;planH(x,'Devuelta por Dirección · '+mot);await planSave(x);const i=S.plan.findIndex(z=>z.id===x.id);if(i>=0)S.plan[i]=x;
-      planNotif(x,'plan_devuelto','Meta devuelta por Dirección',x.act+' · '+mot,null,x.creatorId);render();return true;}});},
+     onOk:async root=>{const mot=root.querySelector('#pd-m').value.trim();if(mot.length<3)return 'Escriba el motivo de la devolución.';const x=clone(m);x.estado='borrador';x.devolucion=mot;planH(x,'Devuelta por '+(S.role==='direccion'?'Dirección':planMe())+' · '+mot);await planSave(x);const i=S.plan.findIndex(z=>z.id===x.id);if(i>=0)S.plan[i]=x;
+      planNotif(x,'plan_devuelto','Meta devuelta por '+(S.role==='direccion'?'Dirección':planMe()),x.act+' · '+mot,null,x.creatorId);render();return true;}});},
   plandel(el){const m=S.plan.find(x=>x.id===el.dataset.id);if(!m||m.estado!=='borrador'||m.creatorId!==myId)return;
     modal({title:'Eliminar meta',ok:'Eliminar',html:'<p style="margin-top:0">Se eliminará el borrador «<b>'+esc(m.act)+'</b>». Solo queda su registro en el historial.</p>',onOk:async()=>{const x=clone(m);x.cancelada=true;planH(x,'Borrador eliminado');await planSave(x);const i=S.plan.findIndex(z=>z.id===x.id);if(i>=0)S.plan[i]=x;render();return true;}});},
   plancfg(){if(!planAdm())return;const c=S.planCfg||{};
