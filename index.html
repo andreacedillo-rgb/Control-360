@@ -6941,7 +6941,7 @@ async function planPdf(){
     }}
     const extra=[];if(m.aut)extra.push(['Autorizada por',(m.aut.nom||'-')+' · '+fstamp(m.aut.t)]);if(m.devolucion)extra.push(['Devuelta por Direccion',m.devolucion]);if(m.crit)extra.push(['Criterios de cumplimiento',m.crit]);if(m.obs)extra.push(['Observaciones',m.obs]);
     if(extra.length){doc.autoTable({startY:y,body:extra.map(r=>r.map(pdfT)),styles:{fontSize:8,cellPadding:1.5,textColor:[20,35,43],overflow:'linebreak'},columnStyles:{0:{cellWidth:52,fontStyle:'bold',fillColor:[245,248,249]}},margin:{left:14,right:14}});y=doc.lastAutoTable.finalY+5;}
-    if((m.reprog||[]).length){if(y>H-50){doc.addPage();y=18;}doc.autoTable({startY:y,head:[['Reprogramacion','Termino','Justificacion','Que se hara diferente']],body:m.reprog.map(r=>[fstamp(r.t)+' '+(r.nom||''),fdate(r.fFinAnt)+' > '+fdate(r.fFin),r.just,r.dif].map(pdfT)),styles:{fontSize:8,cellPadding:1.5,textColor:[20,35,43],overflow:'linebreak'},headStyles:{fillColor:[196,120,10],textColor:255},columnStyles:{0:{cellWidth:40},1:{cellWidth:36}},margin:{left:14,right:14}});y=doc.lastAutoTable.finalY+5;}
+    if((m.reprog||[]).length){if(y>H-50){doc.addPage();y=18;}doc.autoTable({startY:y,head:[['Reprogramacion','Termino','Justificacion','Que se hara diferente']],body:m.reprog.map(r=>[(r.tipo==='adelanto'?'ADELANTO ':'')+fstamp(r.t)+' '+(r.nom||''),(r.tipo==='adelanto'&&r.fIniAnt!==r.fIni?fdate(r.fIniAnt)+' > '+fdate(r.fIni)+' / ':'')+fdate(r.fFinAnt)+' > '+fdate(r.fFin),r.just,r.dif||'-'].map(pdfT)),styles:{fontSize:8,cellPadding:1.5,textColor:[20,35,43],overflow:'linebreak'},headStyles:{fillColor:[196,120,10],textColor:255},columnStyles:{0:{cellWidth:40},1:{cellWidth:36}},margin:{left:14,right:14}});y=doc.lastAutoTable.finalY+5;}
     if((m.hist||[]).length){if(y>H-40){doc.addPage();y=18;}doc.autoTable({startY:y,head:[['Historial de cambios','','']],body:(m.hist||[]).map(h=>[fstamp(h.t),h.nom||'',h.txt||''].map(pdfT)),styles:{fontSize:7.5,cellPadding:1.2,textColor:[20,35,43],overflow:'linebreak'},headStyles:{fillColor:[110,120,125],textColor:255},columnStyles:{0:{cellWidth:38},1:{cellWidth:40}},margin:{left:14,right:14}});}
   }
   pdfFoot(doc);return doc;
@@ -6998,7 +6998,7 @@ function planHtml(){
      '<div class="pl-kpis"><div class="pl-kpi"><small>Viabilidad</small><b style="color:'+(x.viab.pct==null?'var(--muted)':planColPct(x.viab.pct))+'">'+ppc(x.viab.pct)+'</b></div><div class="pl-kpi"><small>Rend. real / esperado</small><b>'+(x.rendTrab==null?'—':pnf(x.rendTrab))+' <span class="muted" style="font-size:12px">/ '+pnf(m.rend||0)+'</span></b></div><div class="pl-kpi"><small>Personal · cuadrillas</small><b>'+pnf(m.pers||0)+' · '+pnf(m.cuad||0)+'</b></div></div>'+
      (m.devolucion&&m.estado==='borrador'?'<div class="note warn"><b>Devuelto por Dirección:</b> '+esc(m.devolucion)+'</div>':'')+
      '<div class="row">'+
-      '<button class="btn sm" data-act="planver" data-id="'+m.id+'">Ver meta e indicadores</button>'+(mine&&res&&venc?'<button class="btn sm danger" data-act="planreprog" data-id="'+m.id+'">Reprogramar meta</button>':'')+(mine&&res?'<button class="btn sm" data-act="plandup" data-id="'+m.id+'">Duplicar (otra cuadrilla)</button>':'')+
+      '<button class="btn sm" data-act="planver" data-id="'+m.id+'">Ver meta e indicadores</button>'+(mine&&res&&venc?'<button class="btn sm danger" data-act="planreprog" data-id="'+m.id+'">Reprogramar meta</button>':'')+(mine&&res&&planPuedeAdel(m)?'<button class="btn sm" data-act="planadel" data-id="'+m.id+'">Adelantar actividad</button>':'')+(mine&&res?'<button class="btn sm" data-act="plandup" data-id="'+m.id+'">Duplicar (otra cuadrilla)</button>':'')+
       (mine&&res&&m.estado==='borrador'?'<button class="btn sm" data-act="planedit" data-id="'+m.id+'">Editar</button><button class="btn sm" data-act="plandist" data-id="'+m.id+'">Distribución diaria</button><button class="btn sm" data-act="planviab" data-id="'+m.id+'">Validar viabilidad</button><button class="btn sm primary" data-act="planenv" data-id="'+m.id+'">Enviar a autorización</button><button class="btn sm danger" data-act="plandel" data-id="'+m.id+'">Eliminar</button>':'')+
       (mine&&res&&(m.estado==='autorizado'||m.estado==='ejecucion')?'<button class="btn sm primary" data-act="planavance" data-id="'+m.id+'">Avance diario</button>':'')+
       (planAdm()&&m.estado==='pendiente'?'<button class="btn sm primary" data-act="planaut" data-id="'+m.id+'">Autorizar</button><button class="btn sm danger" data-act="plandev" data-id="'+m.id+'">Devolver</button>':'')+
@@ -7104,6 +7104,43 @@ async function planImgData(f){
   return _pimg[u]=r;
 }
 
+const planPuedeAdel=m=>(m.estado==='autorizado'||m.estado==='ejecucion')&&m.fFin>=tarHoy()&&planMet(m).pend>0.0001;
+function planAdelModal(m){
+  const x=planMet(m),hoy=tarHoy(),iniMin=m.fIni>hoy?hoy:m.fIni,iniFija=m.fIni<=hoy;
+  modal({title:'Adelantar actividad · '+m.folio,wide:true,ok:'Guardar adelanto',html:
+   '<div class="pl-alert" style="margin-bottom:10px">'+esc(m.act)+' · '+esc(m.proyecto)+'<br>Programada del '+fdate(m.fIni)+' al '+fdate(m.fFin)+' · ejecutado '+pnf(x.ejec)+' de '+pnf(x.cant)+' '+esc(m.uni||'')+' · pendiente <b>'+pnf(x.pend)+'</b></div>'+
+   '<div class="grid"><div class="f"><label for="ad-i">Nueva fecha de inicio'+(iniFija?' <span class="muted">(ya inició)</span>':'')+'</label><input id="ad-i" type="date" min="'+iniMin+'" max="'+m.fIni+'" value="'+m.fIni+'"'+(iniFija?' disabled':'')+'></div>'+
+   '<div class="f"><label for="ad-f">Nueva fecha de término <i>*</i></label><input id="ad-f" type="date" min="'+hoy+'" max="'+m.fFin+'" value="'+m.fFin+'"></div>'+
+   '<div class="f"><label for="ad-p">Personal para lo que falta</label><input id="ad-p" type="number" min="1" step="1" value="'+esc(m.pers||'')+'"></div></div>'+
+   '<div class="f"><label for="ad-j">Justificación: ¿por qué se cambia el plan? <i>*</i></label><textarea id="ad-j" rows="3" maxlength="600" placeholder="Ej.: se liberó el tramo antes de lo previsto, el material llegó anticipado, se cuenta con más personal, etc."></textarea></div>'+
+   '<p class="muted" style="font-size:13px">Lo pendiente se redistribuye en los días hábiles entre las nuevas fechas. Lo ya ejecutado se conserva. El cambio queda en el historial y se avisa a Dirección y Auditoría.</p>',
+   onOk:async root=>{
+     const g=id=>root.querySelector('#'+id),fi=iniFija?m.fIni:(g('ad-i').value||m.fIni),ff=g('ad-f').value,j=g('ad-j').value.trim(),pe=parseInt(g('ad-p').value,10);
+     root.querySelectorAll('.pl-bad').forEach(e=>e.classList.remove('pl-bad'));const falta=[];
+     if(!ff){falta.push('Nueva fecha de término');g('ad-f').classList.add('pl-bad');}if(!j){falta.push('Justificación');g('ad-j').classList.add('pl-bad');}
+     if(falta.length)return 'Falta capturar: '+falta.join(', ')+'.';
+     if(fi>m.fIni)return 'La nueva fecha de inicio debe ser igual o anterior a la programada ('+fdate(m.fIni)+').';
+     if(!iniFija&&fi<hoy)return 'La nueva fecha de inicio no puede ser anterior a hoy.';
+     if(ff>m.fFin)return 'Para adelantar, la fecha de término debe ser igual o anterior a la programada ('+fdate(m.fFin)+').';
+     if(ff<hoy)return 'La nueva fecha de término no puede ser anterior a hoy.';
+     if(ff<fi)return 'La fecha de término no puede ser anterior al inicio.';
+     if(fi===m.fIni&&ff===m.fFin)return 'No hay adelanto: cambie la fecha de inicio o la de término.';
+     if(j.length<15)return 'Explique con más detalle la justificación del cambio.';
+     const x2=clone(m),cerr=z=>z.f<hoy||(z.f===hoy&&z.ejec!==''&&z.ejec!=null);
+     const snap=(x2.dias||[]).map(z=>({f:z.f,prog:z.prog}));
+     const keep=(x2.dias||[]).filter(cerr).map(z=>Object.assign({},z,{progOrig:z.progOrig!=null?z.progOrig:z.prog,prog:+z.ejec||0}));
+     const pend=Math.max(0,Math.round((x2.cant-sum(keep.map(z=>+z.ejec||0)))*100)/100);
+     let ini=fi>hoy?fi:hoy;if(keep.length&&keep[keep.length-1].f>=hoy)ini=pAdd(hoy,1);if(ini<fi)ini=fi;
+     const nuevos=planDistrib(ini,ff,pend,pe>0?pe:(x2.pers||0),!!x2.dom);
+     if(!nuevos.length)return 'Las nuevas fechas no incluyen días hábiles. Elija otras fechas.';
+     x2.dias=keep.concat(nuevos);x2.fFin=ff;if(!iniFija)x2.fIni=fi;if(pe>0)x2.pers=pe;
+     x2.reprog=(x2.reprog||[]).concat([{t:Date.now(),uid:myId,nom:planMe(),tipo:'adelanto',fIniAnt:m.fIni,fIni:x2.fIni,fFinAnt:m.fFin,fFin:ff,just:j,dif:'',pend:pend,snap:snap}]);
+     planH(x2,'Actividad adelantada: '+fdate(m.fIni)+' – '+fdate(m.fFin)+' → '+fdate(x2.fIni)+' – '+fdate(ff)+'. Justificación: '+j);
+     try{await planSave(x2);}catch(e){return 'No se pudo guardar: '+((e&&e.message)||e);}
+     const k=S.plan.findIndex(z=>z.id===x2.id);if(k>=0)S.plan[k]=x2;
+     planNotif(x2,'plan_reprog','Actividad adelantada · '+x2.folio,planMe()+' adelantó «'+x2.act+'» ('+x2.proyecto+') al '+fdate(x2.fIni)+' – '+fdate(ff)+'. Justificación: '+j,['direccion','auditor']);
+     render();return true;}});
+}
 function planReprogModal(m){
   const x=planMet(m),hoy=tarHoy();
   modal({title:'Reprogramar meta incumplida · '+m.folio,wide:true,ok:'Guardar reprogramación',html:
@@ -7163,7 +7200,7 @@ function planVerModal(m){
    '<h3 style="margin:12px 0 4px">Indicadores</h3><div class="grid">'+[['Meta total',pnf(x.cant)+' '+m.uni],['Ejecutado',pnf(x.ejec)],['Pendiente por ejecutar',pnf(x.pend)],['Cumplimiento',ppc(x.cumpl)],['Avance acumulado programado',pnf(x.progAc)+' ('+ppc(x.cant>0?x.progAc/x.cant*100:null)+')'],['Avance acumulado real',pnf(x.ejec)+' ('+ppc(x.cumpl)+')'],['Rendimiento real por trabajador',x.rendTrab==null?'—':pnf(x.rendTrab)+' '+m.uni+'/persona·día'],['Rendimiento real por cuadrilla',x.rendCuad==null?'—':pnf(x.rendCuad)+' '+m.uni+'/cuadrilla·día'],['Desviación vs. rendimiento esperado',ppc(x.dev)],['Rendimiento necesario para recuperar',x.rendNec==null?'—':pnf(x.rendNec)+' '+m.uni+'/persona·día ('+x.rest+' día'+(x.rest===1?'':'s')+')'],['Viabilidad',ppc(x.viab.pct)]].map(r=>'<div class="card" style="padding:8px"><span class="muted" style="font-size:12px">'+r[0]+'</span><br><b>'+esc(r[1])+'</b></div>').join('')+'</div>'+
    '<h3 style="margin:12px 0 4px">Días</h3><div class="tw"><table><thead><tr><th>Día</th><th>Prog.</th><th>Ejec.</th><th>%</th><th>Pers. prog./real</th><th>Rend. real</th><th>Observaciones / impedimentos</th></tr></thead><tbody>'+(m.dias||[]).map(d=>{const c=(d.ejec===''||d.ejec==null)?null:(+d.prog>0?(+d.ejec)/(+d.prog)*100:null),rr=(+d.pr>0&&d.ejec!=='')?(+d.ejec)/(+d.pr):null;return '<tr><td>'+PLAN_DN[pDow(d.f)]+' '+fdate(d.f)+'</td><td class="num">'+pnf(d.prog)+'</td><td class="num">'+((d.ejec===''||d.ejec==null)?'—':pnf(d.ejec))+'</td><td class="num">'+(c==null?'—':Math.round(c)+' %')+'</td><td class="num">'+pnf(d.pp)+' / '+((d.pr===''||d.pr==null)?'—':pnf(d.pr))+'</td><td class="num">'+(rr==null?'—':pnf(rr))+'</td><td>'+esc([d.obs,d.imp?'Imped.: '+d.imp:''].filter(Boolean).join(' · '))+((d.evid||[]).length?'<div>'+d.evid.map(a=>fileLink(a)).join('<br>')+'</div>':'')+'</td></tr>';}).join('')+'</tbody></table></div>'+
    (Object.keys((m.viab&&m.viab.imp)||{}).length?'<h3 style="margin:12px 0 4px">Impedimentos de viabilidad</h3>'+Object.keys(m.viab.imp).map(k=>{const im=m.viab.imp[k],lb=(PLAN_VIAB.find(z=>z[0]===k)||[])[1];return '<p style="margin:3px 0"><b>'+esc(lb)+':</b> '+esc(im.imp)+' · responsable '+esc(im.resp)+' · compromiso '+fdate(im.fecha)+'</p>';}).join(''):'')+
-   ((m.reprog||[]).length?'<h3 style="margin:12px 0 4px">Reprogramaciones</h3>'+m.reprog.map(r=>'<div class="card" style="margin:0 0 8px;padding:10px"><b>'+fstamp(r.t)+' · '+esc(r.nom||'')+'</b><br>Término: '+fdate(r.fFinAnt)+' → <b>'+fdate(r.fFin)+'</b> · pendiente reprogramado: '+pnf(r.pend)+'<br><b>Justificación:</b> '+esc(r.just)+'<br><b>¿Qué se hará diferente?</b> '+esc(r.dif)+'</div>').join(''):'')+
+   ((m.reprog||[]).length?'<h3 style="margin:12px 0 4px">Reprogramaciones</h3>'+m.reprog.map(r=>'<div class="card" style="margin:0 0 8px;padding:10px"><b>'+(r.tipo==='adelanto'?'Adelanto · ':'')+fstamp(r.t)+' · '+esc(r.nom||'')+'</b><br>'+(r.tipo==='adelanto'&&r.fIniAnt!==r.fIni?'Inicio: '+fdate(r.fIniAnt)+' → <b>'+fdate(r.fIni)+'</b> · ':'')+'Término: '+fdate(r.fFinAnt)+' → <b>'+fdate(r.fFin)+'</b> · pendiente '+(r.tipo==='adelanto'?'adelantado':'reprogramado')+': '+pnf(r.pend)+'<br><b>Justificación:</b> '+esc(r.just)+(r.tipo==='adelanto'?'':'<br><b>¿Qué se hará diferente?</b> '+esc(r.dif))+'</div>').join(''):'')+
    '<h3 style="margin:12px 0 4px">Historial</h3><ul class="hist">'+(m.hist||[]).slice().reverse().map(h=>'<li><time>'+fstamp(h.t)+'</time> · '+esc(h.nom||'')+' · '+esc(h.txt)+'</li>').join('')+'</ul>'});
 }
 document.addEventListener('change',e=>{const t=e.target;if(!t)return;
@@ -7198,6 +7235,7 @@ Object.assign(A,{
   plandist(el){const m=S.plan.find(x=>x.id===el.dataset.id);if(m&&m.estado==='borrador'&&m.creatorId===myId)planDistModal(m);},
   planviab(el){const m=S.plan.find(x=>x.id===el.dataset.id);if(m&&m.estado==='borrador'&&m.creatorId===myId)planViabModal(m);},
   planavance(el){const m=S.plan.find(x=>x.id===el.dataset.id);if(m&&(m.estado==='autorizado'||m.estado==='ejecucion')&&m.creatorId===myId)planAvanceModal(m);},
+  planadel(el){const m=S.plan.find(x=>x.id===el.dataset.id);if(m&&m.creatorId===myId&&S.role==='residente'&&planPuedeAdel(m))planAdelModal(m);},
   planreprog(el){const m=S.plan.find(x=>x.id===el.dataset.id);if(m&&m.creatorId===myId&&S.role==='residente'&&planVencida(m))planReprogModal(m);},
   plandup(el){const m=S.plan.find(x=>x.id===el.dataset.id);if(!m||m.creatorId!==myId||S.role!=='residente')return;const c=clone(m);c.cuadNom='';planForm(c,true);},
   planver(el){const m=S.plan.find(x=>x.id===el.dataset.id);if(m)planVerModal(m);},
