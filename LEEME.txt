@@ -1,12 +1,18 @@
-CONTROL 360 - Actualizacion (07-dic-2026)
+CONTROL 360 · actualización 2026-12-09
+=======================================
+CAMBIO NUEVO
+- Nómina: campo "Viáticos del periodo ($)" por trabajador (solo monto). Lo captura el residente;
+  Administración y Dirección ven la columna Viáticos y el total ya incluye viáticos.
+  También aparece en el reporte de nómina por empleado.
+  NO requiere migración: se guarda dentro de la misma línea de la nómina. Las nóminas anteriores quedan igual.
 
-CAMBIOS
-1) Recepcion de vidrio (Compras, Residente, Sistemas): PDF de templadora, recepcion por pedido con fotos y firma, folios de reposicion ligados al folio original, descargas en PDF y Excel.
-2) Descargas de requisiciones completas: notas, comentarios, observaciones de Auditoria, notas de OC, seguimiento (OC, recepcion, pago, abonos) y bitacora en PDF, Excel y CSV.
-3) Correccion visual del aviso "Autorizado" en Plan de obra.
+INCLUYE (acumulado del 08/12)
+- Requisición PDF individual recortada, acabado/medida en descargas
+- Recepción de vidrio: factura sellada, quién recibe / quién ve
+- supabase/migrations/015 y 016 (si ya las corrió el 08/12, NO las vuelva a correr)
 
-ANTES DE SUBIR
-- Respalde la tabla "docs" de Supabase.
-- Ejecute UNA sola vez supabase/migrations/015_vidrio_recepcion.sql en el MISMO proyecto de Supabase que usa Vercel. Solo agrega; no mueve ni modifica datos existentes.
-- Suba unicamente index.html (conserve su config.js actual; este ZIP no lo incluye).
-- Pruebe primero en una rama de GitHub (vista previa de Vercel) y despues pase a produccion.
+PASOS
+1. Respalde la tabla docs en Supabase.
+2. Si aún no corrió 015 y 016, córralas una sola vez en el mismo proyecto.
+3. Suba SOLO index.html (conserve su config.js).
+4. Pruebe primero en la rama de GitHub -> vista previa de Vercel, y después en producción.

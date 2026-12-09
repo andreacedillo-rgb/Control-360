@@ -627,7 +627,7 @@ document.addEventListener('focusout',()=>{if(pendingRender){pendingRender=false;
 function tabCount(k){
   const R=S.role;
   if(k==='repos'){try{return Vp().filter(repAtender).length;}catch(e){return 0;}}
-  if(k==='vidrio'){try{return S.role==='residente'?vidPeds(vidVis()).filter(g=>g.estado!=='completo').length:0;}catch(e){return 0;}}
+  if(k==='vidrio'){try{return S.role==='residente'?vidPeds(vidVis()).filter(g=>g.estado!=='completo'&&vidPuedeRec(g)).length:0;}catch(e){return 0;}}
   if(k==='plan'){try{return S.role==='direccion'?(S.plan||[]).filter(m=>!m.cancelada&&m.estado==='pendiente').length:(S.role==='residente'?(S.plan||[]).filter(m=>!m.cancelada&&m.creatorId===myId&&m.estado==='borrador'&&m.devolucion).length:0);}catch(e){return 0;}}
   if(k==='tareasm'){try{return (S.tareas||[]).filter(t=>tarMine(t)&&t.estado!=='terminada'&&(tarEst(t)[0]==='VENCIDO'||t.estado==='asignada')).length;}catch(e){return 0;}}
   if(k==='tareas'){try{return tarAdm()?tarVis().filter(t=>t.mod).length:0;}catch(e){return 0;}}
@@ -1141,8 +1141,8 @@ function calcLine(ln,dates){
   const dias=ln.dias||{};let T=0,D=0,V=0,F=0,H=0;
   dates.forEach(d=>{const x=dias[d]||defaultDia(d,ln);if(x.e==='T')T++;else if(x.e==='D')D++;else if(x.e==='V')V++;else F++;H+=Number(x.h)||0;});
   const s=Number(ln.sueldo)||0,f=Number(ln.factor)||2,N=dates.length;
-  const base=r2(s*N),desc=r2(s*F),he=r2(H*(s/(Number(ln.horasDia)||8))*f),agui=r2((Number(ln.aguinaldoDias)||0)*s),bon=r2(sum((ln.bonos||[]).map(b=>Number(b.monto)||0)));
-  return{T:T,D:D,V:V,F:F,H:H,N:N,base:base,desc:desc,he:he,agui:agui,bon:bon,total:r2(base-desc+he+agui+bon)};
+  const base=r2(s*N),desc=r2(s*F),he=r2(H*(s/(Number(ln.horasDia)||8))*f),agui=r2((Number(ln.aguinaldoDias)||0)*s),bon=r2(sum((ln.bonos||[]).map(b=>Number(b.monto)||0))),viat=r2(Number(ln.viat)||0);
+  return{T:T,D:D,V:V,F:F,H:H,N:N,base:base,desc:desc,he:he,agui:agui,bon:bon,viat:viat,total:r2(base-desc+he+agui+bon+viat)};
 }
 const nomDates=n=>datesBetween(n.desde,n.hasta);
 const nomTotal=n=>r2(sum((n.lineas||[]).filter(l=>!l.rechazada).map(l=>calcLine(l,nomDates(n)).total)));
@@ -1294,13 +1294,13 @@ function nomDetail(n){
   if(n.estado==='elaboracion'&&n.devolucion)h+='<div class="note warn"><b>Devuelta por Administración.</b> '+esc(n.devolucion)+'</div>';
   if(n.estado==='rechazada')h+='<div class="note warn"><b>Rechazada por Dirección.</b> '+esc(n.motivo||'')+'</div>';
   h+=nomActions(n);
-  h+='<div class="tw"><table><thead><tr><th>Trabajador</th><th class="num">Trabajó</th><th class="num">Descanso</th><th class="num">Vacaciones</th><th class="num">Faltas</th><th class="num">Horas extra</th><th class="num">Aguinaldo (días)</th>'+(mny?'<th class="num">Sueldo del periodo</th><th class="num">Horas extra $</th><th class="num">Aguinaldo $</th><th class="num">Bonos</th><th class="num">Descuento faltas</th><th class="num">Total</th>':'')+'<th>Observaciones</th>'+(dirAct?'<th></th>':'')+'</tr></thead><tbody>'+(n.lineas||[]).map(l=>{
+  h+='<div class="tw"><table><thead><tr><th>Trabajador</th><th class="num">Trabajó</th><th class="num">Descanso</th><th class="num">Vacaciones</th><th class="num">Faltas</th><th class="num">Horas extra</th><th class="num">Aguinaldo (días)</th>'+(mny?'<th class="num">Sueldo del periodo</th><th class="num">Horas extra $</th><th class="num">Aguinaldo $</th><th class="num">Bonos</th><th class="num">Viáticos</th><th class="num">Descuento faltas</th><th class="num">Total</th>':'')+'<th>Observaciones</th>'+(dirAct?'<th></th>':'')+'</tr></thead><tbody>'+(n.lineas||[]).map(l=>{
     const c=calcLine(l,dates);
     const det=dates.map(d=>{const x=(l.dias||{})[d]||defaultDia(d,l);return '<span class="pill t-'+(x.e==='F'?'bad':x.e==='T'?'ok':'mute')+'" title="'+esc(DIA_ST[x.e])+'" style="margin:1px">'+esc(dayLbl(d))+' '+x.e+(Number(x.h)?' +'+x.h+'h':'')+'</span>';}).join('');
     const rj=!!l.rechazada;
     const bn=(l.bonos||[]).filter(b=>Number(b.monto)).map(b=>esc(b.concepto||'Bono')+' '+money(b.monto)).join(' · ');
-    return '<tr'+(rj?' style="opacity:.55"':'')+'><td><b>'+esc(l.nombre)+'</b>'+(rj?'<div><span class="pill t-bad">Rechazado por Dirección</span><div class="sub">'+esc(l.motivoRech||'')+'</div></div>':'')+(bn?'<div class="sub">Bonos: '+bn+'</div>':'')+'<details><summary class="muted" style="cursor:pointer;font-size:12.5px">Ver día por día</summary><div style="margin-top:4px">'+det+'</div></details></td>'+nomSummaryCells(c)+'<td class="num">'+(Number(l.aguinaldoDias)||0)+'</td>'+(mny?'<td class="num">'+money(c.base)+'</td><td class="num">'+money(c.he)+'</td><td class="num">'+money(c.agui)+'</td><td class="num">'+money(c.bon)+'</td><td class="num">'+(c.desc?'−'+money(c.desc):money(0))+'</td><td class="num">'+(rj?'<s>'+money(c.total)+'</s>':'<b>'+money(c.total)+'</b>')+'</td>':'')+'<td>'+esc(l.nota||'')+'</td>'+(dirAct?'<td>'+(rj?'<button class="btn sm" data-act="nomrestaurar" data-id="'+n.id+'" data-l="'+l.id+'">Restaurar</button>':'<button class="btn sm danger" data-act="nomrechtrab" data-id="'+n.id+'" data-l="'+l.id+'">Rechazar trabajador</button>')+'</td>':'')+'</tr>';
-  }).join('')+'</tbody>'+(mny?'<tfoot><tr><td colspan="12"><b>Total de la nómina'+(nomActivas(n).length<(n.lineas||[]).length?' (sin trabajadores rechazados)':'')+'</b></td><td class="num"><b>'+money(nomTotal(n))+'</b></td><td></td>'+(dirAct?'<td></td>':'')+'</tr></tfoot>':'')+'</table></div>';
+    return '<tr'+(rj?' style="opacity:.55"':'')+'><td><b>'+esc(l.nombre)+'</b>'+(rj?'<div><span class="pill t-bad">Rechazado por Dirección</span><div class="sub">'+esc(l.motivoRech||'')+'</div></div>':'')+(bn?'<div class="sub">Bonos: '+bn+'</div>':'')+'<details><summary class="muted" style="cursor:pointer;font-size:12.5px">Ver día por día</summary><div style="margin-top:4px">'+det+'</div></details></td>'+nomSummaryCells(c)+'<td class="num">'+(Number(l.aguinaldoDias)||0)+'</td>'+(mny?'<td class="num">'+money(c.base)+'</td><td class="num">'+money(c.he)+'</td><td class="num">'+money(c.agui)+'</td><td class="num">'+money(c.bon)+'</td><td class="num">'+money(c.viat)+'</td><td class="num">'+(c.desc?'−'+money(c.desc):money(0))+'</td><td class="num">'+(rj?'<s>'+money(c.total)+'</s>':'<b>'+money(c.total)+'</b>')+'</td>':'')+'<td>'+esc(l.nota||'')+'</td>'+(dirAct?'<td>'+(rj?'<button class="btn sm" data-act="nomrestaurar" data-id="'+n.id+'" data-l="'+l.id+'">Restaurar</button>':'<button class="btn sm danger" data-act="nomrechtrab" data-id="'+n.id+'" data-l="'+l.id+'">Rechazar trabajador</button>')+'</td>':'')+'</tr>';
+  }).join('')+'</tbody>'+(mny?'<tfoot><tr><td colspan="13"><b>Total de la nómina'+(nomActivas(n).length<(n.lineas||[]).length?' (sin trabajadores rechazados)':'')+'</b></td><td class="num"><b>'+money(nomTotal(n))+'</b></td><td></td>'+(dirAct?'<td></td>':'')+'</tr></tfoot>':'')+'</table></div>';
   if(mny)h+='<p class="muted" style="font-size:12.5px;margin:0">Cálculo: sueldo del periodo = sueldo diario × días del periodo (el descanso y las vacaciones se pagan) + bonos − faltas × sueldo diario + horas extra × (sueldo diario ÷ horas de su jornada) × factor + días de aguinaldo × sueldo diario.</p>';
   const hs=(n.hist||[]).slice().sort((a,b)=>b.t-a.t);
   h+='<div class="card"><h2 class="sec" style="margin:0 0 8px">Historial</h2><ul class="hist">'+hs.map(m=>'<li><time>'+fstamp(m.t)+'</time><div><span class="who">'+esc(m.rol)+' · '+esc(nm(m.uid))+'</span> '+esc(m.txt)+'</div></li>').join('')+'</ul></div>';
@@ -1329,7 +1329,7 @@ function nomAddBlock(d){
 function nomLineSummary(ln,dates){
   const c=calcLine(ln,dates);
   let h='<b>'+c.T+'</b> trabajó · <b>'+c.D+'</b> descanso · <b>'+c.V+'</b> vacaciones · <b>'+c.F+'</b> falta'+(c.F?' (descuento)':'')+' · <b>'+c.H+'</b> h extra';
-  if(showMoney())h+='<br>Sueldo del periodo '+money(c.base)+' + horas extra '+money(c.he)+' + aguinaldo '+money(c.agui)+(c.bon?' + bonos '+money(c.bon):'')+' − faltas '+money(c.desc)+' = <b>'+money(c.total)+'</b>';
+  if(showMoney())h+='<br>Sueldo del periodo '+money(c.base)+' + horas extra '+money(c.he)+' + aguinaldo '+money(c.agui)+(c.bon?' + bonos '+money(c.bon):'')+(c.viat?' + viáticos '+money(c.viat):'')+' − faltas '+money(c.desc)+' = <b>'+money(c.total)+'</b>';
   return h;
 }
 function nomEditor(){
@@ -1348,6 +1348,7 @@ function nomEditor(){
     }
     h+='<div class="grid"><div class="f"><label>Días de aguinaldo a pagar</label><input type="number" min="0" step="1" inputmode="numeric" data-nf="agui" '+a+' value="'+(Number(ln.aguinaldoDias)||'')+'"></div><div class="f" style="grid-column:span 2"><label>Observaciones / incidencias</label><input data-nf="nota" '+a+' value="'+esc(ln.nota||'')+'" autocomplete="off"></div></div>';
     if(showMoney())h+='<div class="f"><label>Bonos</label>'+(ln.bonos||[]).map((b,j)=>'<div class="row" style="flex-wrap:nowrap;margin-bottom:6px"><input data-nf="bc" '+a+' data-b="'+j+'" value="'+esc(b.concepto)+'" placeholder="Concepto del bono" style="flex:2" autocomplete="off" aria-label="Concepto del bono"><input type="number" min="0" step="any" inputmode="decimal" data-nf="bm" '+a+' data-b="'+j+'" value="'+(Number(b.monto)||'')+'" placeholder="Monto" style="flex:1" aria-label="Monto del bono"><button class="btn sm danger" data-act="nombquit" '+a+' data-b="'+j+'">Quitar</button></div>').join('')+'<div><button class="btn sm" data-act="nombono" '+a+'>+ Agregar bono</button></div></div>';
+    h+='<div class="f" style="max-width:260px"><label>Viáticos del periodo ($)</label><input type="number" min="0" step="any" inputmode="decimal" data-nf="viat" '+a+' value="'+(Number(ln.viat)||'')+'" placeholder="Monto"'+dis+'></div>';
     h+='<div class="pcard" id="ns-'+i+'">'+nomLineSummary(ln,dates)+'</div></div>';
   });
   if(showMoney())h+='<div class="card"><b>Total de la nómina: <span class="mono" id="nom-total">'+money(sum(d.lineas.filter(l=>!l.rechazada).map(l=>calcLine(l,dates).total)))+'</span></b></div>';
@@ -1373,6 +1374,7 @@ function nomInput(el){
   else if(f==='h'){(ln.dias[dt]=ln.dias[dt]||defaultDia(dt,ln)).h=el.value===''?0:Number(el.value);}
   else if(f==='bc'||f==='bm'){const b=(ln.bonos||[])[Number(el.dataset.b)];if(b){if(f==='bc')b.concepto=el.value;else b.monto=el.value===''?0:Number(el.value);}}
   else if(f==='agui')ln.aguinaldoDias=el.value===''?0:Number(el.value);
+  else if(f==='viat')ln.viat=el.value===''?0:Number(el.value);
   else if(f==='nota')ln.nota=el.value;
   nomRecalc();
 }
@@ -1400,6 +1402,7 @@ function lineDiff(a,b,dates){
   [['T','días trabajados'],['D','descansos'],['V','vacaciones'],['F','faltas'],['H','horas extra']].forEach(p=>{if(ca[p[0]]!==cb[p[0]])o.push(p[1]+' '+ca[p[0]]+' → '+cb[p[0]]);});
   if((Number(a.aguinaldoDias)||0)!==(Number(b.aguinaldoDias)||0))o.push('aguinaldo '+(Number(a.aguinaldoDias)||0)+' → '+(Number(b.aguinaldoDias)||0)+' días');
   if(ca.bon!==cb.bon)o.push('bonos '+money(ca.bon)+' → '+money(cb.bon));
+  if(ca.viat!==cb.viat)o.push('viáticos '+money(ca.viat)+' → '+money(cb.viat));
   if((a.nota||'')!==(b.nota||''))o.push('observaciones');
   return o.length?b.nombre+': '+o.join(', '):'';
 }
@@ -1442,7 +1445,7 @@ function startData(R){
   if(pregColl&&(R==='proyectos'||R==='direccion'))sub(pregColl,sn=>{if(sn)S.preg=rows(sn);safeRender();});
   if(matColl&&(R==='proyectos'||R==='direccion'))sub(matColl,sn=>{if(sn)S.mat=rows(sn);safeRender();});
   if(planColl){let q=planColl;try{if(R==='residente'&&PLAN_LIDERES.indexOf(String(S.myEmail||'').toLowerCase())<0)q=planColl.where('creatorId','==',myId);}catch(e){}sub(q,sn=>{if(sn)S.plan=rows(sn);safeRender();});}
-  if(vidColl){let q=vidColl;try{if(R==='residente'&&S.mode!=='local'&&curEmail())q=vidColl.where('asigEmail','==',curEmail());}catch(e){}sub(q,sn=>{if(sn)S.vid=rows(sn);safeRender();});}
+  if(vidColl){let q=vidColl;sub(q,sn=>{if(sn)S.vid=rows(sn);safeRender();});}
   if(planCfgColl)sub(planCfgColl,sn=>{if(sn){const a=rows(sn).find(x=>x.id==='semaforo');if(a)S.planCfg=a;}safeRender();});
   if(anColl)sub(anColl,sn=>{if(sn)S.anuncios=rows(sn);safeRender();});
   if(anEntColl){let q=anEntColl;try{if(R!=='sistemas')q=q.where('uid','==',anKey());}catch(e){}sub(q,sn=>{if(sn)S.anEnt=rows(sn);safeRender();});}
@@ -2514,8 +2517,8 @@ function crData(t){
     cols=[C('Folio'),C('Obra'),C('Desde'),C('Hasta'),C('Estatus'),C('Empleados'),C('Total de la nómina',1,1)];tot=6;
     Vn().forEach(n=>rows.push({k:n.id,fecha:n.desde||'',cells:[n.folio||'',n.obra||'',n.desde||'',n.hasta||'',(nomSt(n)||[''])[0],nomActivas(n).length,nomTotal(n)]}));
   }else if(t==='nomd'){
-    cols=[C('Nómina'),C('Obra'),C('Desde'),C('Hasta'),C('Estatus'),C('Empleado'),C('Días trabajados'),C('Descansos'),C('Vacaciones'),C('Faltas'),C('Horas extra'),C('Sueldo diario',1,1),C('Sueldo del periodo',1,1),C('Descuento por faltas',1,1),C('Importe horas extra',1,1),C('Aguinaldo',1,1),C('Bonos',1,1),C('Total a pagar',1,1)];tot=17;
-    Vn().forEach(n=>{const ds=nomDates(n);nomActivas(n).forEach(l=>{const c=calcLine(l,ds);rows.push({k:n.id+'|'+l.id,fecha:n.desde||'',cells:[n.folio||'',n.obra||'',n.desde||'',n.hasta||'',(nomSt(n)||[''])[0],l.nombre||'',c.T,c.D,c.V,c.F,c.H,Number(l.sueldo)||0,c.base,c.desc,c.he,c.agui,c.bon,c.total]});});});
+    cols=[C('Nómina'),C('Obra'),C('Desde'),C('Hasta'),C('Estatus'),C('Empleado'),C('Días trabajados'),C('Descansos'),C('Vacaciones'),C('Faltas'),C('Horas extra'),C('Sueldo diario',1,1),C('Sueldo del periodo',1,1),C('Descuento por faltas',1,1),C('Importe horas extra',1,1),C('Aguinaldo',1,1),C('Bonos',1,1),C('Viáticos',1,1),C('Total a pagar',1,1)];tot=18;
+    Vn().forEach(n=>{const ds=nomDates(n);nomActivas(n).forEach(l=>{const c=calcLine(l,ds);rows.push({k:n.id+'|'+l.id,fecha:n.desde||'',cells:[n.folio||'',n.obra||'',n.desde||'',n.hasta||'',(nomSt(n)||[''])[0],l.nombre||'',c.T,c.D,c.V,c.F,c.H,Number(l.sueldo)||0,c.base,c.desc,c.he,c.agui,c.bon,c.viat,c.total]});});});
   }else if(t==='repo'){
     cols=[C('Folio'),C('Requisición'),C('Fecha del gasto'),C('Colaborador'),C('Beneficiario'),C('Obra'),C('Concepto'),C('Departamento'),C('Solicitado',1),C('Autorizado',1),C('Fecha autorización'),C('Fecha de pago'),C('Estatus')];tot=8;
     loadNames(Vp().map(r=>r.creatorId));
@@ -2830,8 +2833,6 @@ function pdfBuild(tipo,keys){
       const pairs=[['Dirigido a',DEST[destOf(r)]],['Estado',statusOf(r)[0]],['Solicita',r.solicitante||'-'],['Registró',nm(r.creatorId)],['Fecha de solicitud',fdate(r.fechaSol)],['Requiere el material',fdate(r.fechaReq)],['Enviada',r.enviado?fstamp(r.enviado):'-']];
       [['auditor','Validó Auditoría'],['compras','Revisó Compras'],['administracion','Revisó Administración'],['direccion','Decidió Dirección']].forEach(x=>{const v=r.revision&&r.revision[x[0]];if(v)pairs.push([x[1],nm(v.uid)+' ('+fstamp(v.t)+')']);});
       if(r.autT)pairs.push(['Autorizada',fstamp(r.autT)]);
-      if(r.cancel)pairs.push(['Cancelada',(r.cancel.rol||'')+' · '+fstamp(r.cancel.t)+(r.cancel.motivo?' · '+r.cancel.motivo:'')]);
-      if(r.devolucion)pairs.push(['Devolución',(r.devPor?r.devPor+': ':'')+r.devolucion]);
       y=pdfInfo(doc,y,pairs);
       const body=L(r).map(l=>{
         const cant=(l.orig&&Number(l.orig.cant)!==Number(l.cant)?l.cant+' (solicitado '+l.orig.cant+')':String(l.cant))+(l.unidad?' '+l.unidad:'');
@@ -2842,16 +2843,6 @@ function pdfBuild(tipo,keys){
       y=tbl(y,['Clave','Concepto y justificación','Cant.','P. unitario','Total','Proveedor','Estatus'],body,{0:{cellWidth:22},2:{halign:'right',cellWidth:20},3:{halign:'right',cellWidth:24},4:{halign:'right',cellWidth:26}});
       if(y>doc.internal.pageSize.getHeight()-30){doc.addPage();y=20;}
       pdfTotals(doc,y,[['Total solicitado',money(reqTotal(r))],['Autorizado',money(reqAut(r))],['Pagado',money(reqPag(r))]]);
-      y+=14;
-      const H=doc.internal.pageSize.getHeight();
-      const sec=t=>{if(y>H-40){doc.addPage();y=20;}doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(20,35,43);doc.text(pdfT(t),14,y);y+=3;};
-      const rn=rNotas(r);
-      if(rn.length){sec('Notas y comentarios de la requisición');y=tbl(y,['Nota'],rn.map(x=>[x]));}
-      const det=L(r).map(l=>[(l.clave||'-')+'\n'+l.concepto,lNotas(r,l).join('\n')||'-',lSeguim(l).join('\n')||'-']);
-      sec('Notas y seguimiento por partida');
-      y=tbl(y,['Partida','Notas y observaciones','Seguimiento (OC, recepción, pago)'],det,{0:{cellWidth:42}});
-      const bt=reqBitacora(r);
-      if(bt.length){sec('Bitácora de movimientos');y=tbl(y,['Fecha y hora','Perfil / usuario','Partida','Movimiento'],bt.map(m=>[fstamp(m.t),(m.rol||'')+(m.uid?'\n'+nm(m.uid):''),m.p||'Requisición',m.txt]),{0:{cellWidth:32},1:{cellWidth:34},2:{cellWidth:22}});}
     });
   }else if(tipo==='oc'){
     const gs=ocGroups().filter(g=>keys.has(g.folio));
@@ -6219,9 +6210,13 @@ let vidColl=null;S.vid=[];S.vq='';S.vest='';S.vres='';S.vref='';
 const VID_EST={pendiente:['Pendiente','warn'],parcial:['Recibido parcial','info'],recibido:['Recibido','ok'],incidencia:['Con incidencia','bad']};
 const vidCompras=()=>S.role==='compras'||S.role==='sistemas';
 const vidMiasOnly=()=>S.role==='residente';
+const VID_VE_TODO=['julio.estrada@catraar.com'];
+const vidVeTodo=()=>S.role!=='residente'||VID_VE_TODO.indexOf(String(curEmail()||'').toLowerCase())>=0;
+const vidMio=x=>S.mode==='local'||vidVeTodo()||String(x.asigEmail||'').toLowerCase()===String(curEmail()||'').toLowerCase()||(x.veEmails||[]).map(e=>String(e).toLowerCase()).indexOf(String(curEmail()||'').toLowerCase())>=0;
+const vidPuedeRec=g=>S.role==='residente'&&(S.mode==='local'||String(g.asigEmail||'').toLowerCase()===String(curEmail()||'').toLowerCase());
 function vidVis(){
   const me=curEmail();
-  return (S.vid||[]).filter(x=>x.kind!=='recepcion'&&!x.cancelada&&(S.role==='residente'?(S.mode==='local'||String(x.asigEmail||'').toLowerCase()===me):true));
+  return (S.vid||[]).filter(x=>x.kind!=='recepcion'&&!x.cancelada&&vidMio(x));
 }
 const vidKey=x=>x.folio+'/'+x.part;
 const vidSort=(a,b)=>String(a.folio).localeCompare(String(b.folio))||String(a.part).localeCompare(String(b.part),undefined,{numeric:true});
@@ -6273,14 +6268,14 @@ function vidResOpts(sel){
 }
 function vidNewRec(p,asig){
   return {id:'v'+p.folio+'-'+p.part,folio:p.folio,part:p.part,cliente:p.cliente||'',fechaPdf:p.fechaPdf||'',direccion:p.direccion||'',ref:p.ref||'',producto:p.producto||'',
-    ancho:p.ancho,alto:p.alto,pzas:Number(p.pzas)||0,lista:p.lista||[],tipo:p.tipo||'',croquis:p.croquis||'',asigEmail:String(asig.email||'').toLowerCase(),asigNom:asig.nom||'',
+    ancho:p.ancho,alto:p.alto,pzas:Number(p.pzas)||0,lista:p.lista||[],tipo:p.tipo||'',croquis:p.croquis||'',asigEmail:String(asig.email||'').toLowerCase(),asigNom:asig.nom||'',veEmails:asig.ve||[],veNoms:asig.vn||[],
     folioOrig:asig.fo||'',partOrig:asig.po||'',estado:'pendiente',rec:null,creatorId:myId,creatorNom:planMe(),creado:Date.now(),hist:[{t:Date.now(),uid:myId,por:planMe(),txt:'Registrada y asignada a '+(asig.nom||asig.email)}]};
 }
 const vidPill=e=>{const v=VID_EST[e]||VID_EST.pendiente;return '<span class="pill t-'+v[1]+'">'+v[0]+'</span>';};
 const vidMed=x=>esc(x.ancho)+' × '+esc(x.alto);
 /* ── vista principal ── */
 const VID_PED={pendiente:['Pendiente','warn'],incompleto:['Incompleto','info'],completo:['Completo','ok']};
-const vidRecs=()=>(S.vid||[]).filter(x=>x.kind==='recepcion'&&!x.cancelada&&(S.role==='residente'?(S.mode==='local'||String(x.asigEmail||'').toLowerCase()===curEmail()):true));
+const vidRecs=()=>(S.vid||[]).filter(x=>x.kind==='recepcion'&&!x.cancelada&&vidMio(x));
 const vidKeyOf=x=>x.folioOrig||x.folio;
 function vidPeds(list){
   const recs=vidRecs(),m={};
@@ -6290,7 +6285,7 @@ function vidPeds(list){
     g.ps.sort(vidSort);g.kids.sort(vidSort);const a=g.ps[0];
     g.ped=sum(g.ps.map(x=>x.pzas));g.rec=sum(g.ps.map(x=>x.rec?x.rec.pzas:0));g.dan=sum(g.ps.filter(x=>x.rec&&x.rec.pzas<x.pzas).map(x=>x.rec.dan||0));
     g.estado=g.rec>=g.ped?'completo':(g.rec>0?'incompleto':'pendiente');
-    g.refs=[...new Set(g.ps.concat(g.kids).map(x=>x.ref).filter(Boolean))];g.asigNom=a.asigNom||a.asigEmail||'';g.asigEmail=a.asigEmail||'';
+    g.refs=[...new Set(g.ps.concat(g.kids).map(x=>x.ref).filter(Boolean))];g.asigNom=a.asigNom||a.asigEmail||'';g.asigEmail=a.asigEmail||'';{const vm={};g.ps.concat(g.kids).forEach(x=>(x.veEmails||[]).forEach((e,i)=>{vm[String(e).toLowerCase()]=(x.veNoms||[])[i]||e;}));g.veEmails=Object.keys(vm);g.veNoms=g.veEmails.map(e=>vm[e]);}
     g.kidFolios=[...new Set(g.ps.concat(g.kids).map(x=>x.folio).filter(f=>f!==g.folio))];
     g.recs=recs.filter(r=>r.folio===g.folio).sort((p,q)=>p.n-q.n);return g;
   }).sort((p,q)=>String(q.folio).localeCompare(String(p.folio)));
@@ -6312,9 +6307,9 @@ function vidBody(){
   const st=(a,b,c,k)=>'<div class="stat" style="cursor:pointer" data-act="vidflt" data-k="'+k+'"><span>'+a+'</span><b>'+b+'</b>'+(c?'<small>'+c+'</small>':'')+'</div>';
   let h='<div class="stats">'+st('Pedidos',all.length,'registrados','')+st('Pendientes',cnt('pendiente'),'sin recibir nada','pendiente')+st('Incompletos',cnt('incompleto'),'se puede seguir recibiendo','incompleto')+st('Con incidencia',all.filter(g=>g.dan).length,'piezas dañadas o rotas','incidencia')+st('Completos',cnt('completo'),'','completo')+'</div>';
   if(!rs.length)return h+'<div class="empty" style="margin-top:12px"><b>'+(all.length?'Sin resultados con esos filtros':(vidCompras()?'Aún no hay pedidos. Suba el PDF de la templadora.':'No tiene vidrio asignado por recibir.'))+'</b></div>';
-  h+='<div class="muted" style="font-size:13px;margin:10px 2px">'+rs.length+' de '+all.length+' pedido(s)</div><div class="tw"><table><thead><tr><th>Pedido (folio)</th><th>Referencias</th><th class="num">Partidas</th><th class="num">Recibidas / Pedidas</th><th>Residente</th><th>Estatus</th><th class="num">Recepciones</th><th></th></tr></thead><tbody>';
+  h+='<div class="muted" style="font-size:13px;margin:10px 2px">'+rs.length+' de '+all.length+' pedido(s)</div><div class="tw"><table><thead><tr><th>Pedido (folio)</th><th>Referencias</th><th class="num">Partidas</th><th class="num">Recibidas / Pedidas</th><th>Recibe / Ven</th><th>Estatus</th><th class="num">Recepciones</th><th></th></tr></thead><tbody>';
   rs.forEach(g=>{
-    h+='<tr><td class="mono"><b>'+esc(g.folio)+'</b>'+(g.kidFolios.length?'<div class="sub" style="font-family:inherit">Reposiciones: '+esc(g.kidFolios.join(', '))+'</div>':'')+'</td><td>'+esc(g.refs.join(', ')||'—')+'</td><td class="num">'+g.ps.length+'</td><td class="num">'+g.rec+' / '+g.ped+'</td><td>'+esc(g.asigNom||'—')+'</td><td>'+vidPedPill(g)+'</td><td class="num">'+g.recs.length+'</td><td style="white-space:nowrap"><button class="btn sm" data-act="vidped" data-folio="'+esc(g.folio)+'">Abrir</button> '+(S.role==='residente'&&g.estado!=='completo'?'<button class="btn sm primary" data-act="vidrecped" data-folio="'+esc(g.folio)+'">Recibir</button>':'')+(S.role==='sistemas'?'<button class="btn sm" style="color:#b3261e" data-act="viddel" data-k="ped" data-folio="'+esc(g.folio)+'">Eliminar pedido</button>':'')+'</td></tr>';
+    h+='<tr><td class="mono"><b>'+esc(g.folio)+'</b>'+(g.kidFolios.length?'<div class="sub" style="font-family:inherit">Reposiciones: '+esc(g.kidFolios.join(', '))+'</div>':'')+'</td><td>'+esc(g.refs.join(', ')||'—')+'</td><td class="num">'+g.ps.length+'</td><td class="num">'+g.rec+' / '+g.ped+'</td><td>'+esc(g.asigNom||'—')+(g.veNoms.length?'<div class="sub" style="font-family:inherit">Ven: '+esc(g.veNoms.join(', '))+'</div>':'')+'</td><td>'+vidPedPill(g)+'</td><td class="num">'+g.recs.length+'</td><td style="white-space:nowrap"><button class="btn sm" data-act="vidped" data-folio="'+esc(g.folio)+'">Abrir</button> '+(vidPuedeRec(g)&&g.estado!=='completo'?'<button class="btn sm primary" data-act="vidrecped" data-folio="'+esc(g.folio)+'">Recibir</button>':'')+(S.role==='sistemas'?'<button class="btn sm" style="color:#b3261e" data-act="viddel" data-k="ped" data-folio="'+esc(g.folio)+'">Eliminar pedido</button>':'')+'</td></tr>';
   });
   return h+'</tbody></table></div>';
 }
@@ -6332,7 +6327,7 @@ function vidHtml(){
 }
 /* ── pedido: partidas + recepciones firmadas ── */
 function vidPedHtml(g){
-  let h='<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><b class="mono" style="font-size:16px">Pedido '+esc(g.folio)+'</b>'+vidPedPill(g)+'<span class="muted">'+g.rec+' de '+g.ped+' pieza(s) recibidas · Residente: '+esc(g.asigNom||'—')+'</span></div>'+
+  let h='<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><b class="mono" style="font-size:16px">Pedido '+esc(g.folio)+'</b>'+vidPedPill(g)+'<span class="muted">'+g.rec+' de '+g.ped+' pieza(s) recibidas · Recibe: '+esc(g.asigNom||'—')+(g.veNoms.length?' · Ven: '+esc(g.veNoms.join(', ')):'')+'</span>'+(vidCompras()?' <button class="btn sm" data-act="vidquien" data-folio="'+esc(g.folio)+'">Cambiar quién recibe y quién ve</button>':'')+'</div>'+
    '<div class="tw"><table><thead><tr><th>Partida</th><th>Referencia</th><th>Ancho × Alto</th><th class="num">Pedidas</th><th class="num">Recibidas</th><th class="num">Dañadas</th><th>Estatus</th><th></th></tr></thead><tbody>'+
    g.ps.concat(g.kids).map(x=>'<tr><td class="mono"><b>'+(x.folio!==g.folio?esc(x.folio)+' / ':'')+esc(x.part)+'</b>'+(x.partOrig?'<div class="sub" style="font-family:inherit">Repone la partida '+esc(x.partOrig)+'</div>':(x.folio!==g.folio?'<div class="sub" style="font-family:inherit">Folio nuevo de la templadora</div>':''))+'</td><td>'+esc(x.ref||'—')+'</td><td>'+vidMed(x)+'</td><td class="num">'+esc(x.pzas)+'</td><td class="num">'+(x.rec?x.rec.pzas:0)+'</td><td class="num">'+(x.rec?(x.rec.dan||0):0)+'</td><td>'+vidPill(x.estado)+'</td><td><button class="btn sm" data-act="vidver" data-id="'+esc(x.id)+'">Croquis y lista</button>'+(S.role==='sistemas'?' <button class="btn sm" style="color:#b3261e" data-act="viddel" data-k="part" data-id="'+esc(x.id)+'">Eliminar</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
   h+='<div style="margin-top:14px"><b>Recepciones firmadas</b>'+(g.recs.length?'':'<div class="muted" style="margin-top:4px">Aún no se ha registrado ninguna recepción.</div>')+'</div>';
@@ -6345,7 +6340,7 @@ function vidPedHtml(g){
   return h;
 }
 function vidPedModal(g){
-  const res=S.role==='residente'&&g.estado!=='completo';
+  const res=vidPuedeRec(g)&&g.estado!=='completo';
   modal({title:'Pedido '+g.folio,wide:true,noFocus:true,html:vidPedHtml(g),ok:res?'Registrar recepción':'Cerrar',noCancel:!res,onOk:()=>{if(res)setTimeout(()=>vidRecModal(g),0);return true;}});
 }
 /* ── recepción por pedido con fotos y firma ── */
@@ -6397,7 +6392,7 @@ function vidRecModal(g){
         vidH(nx,'REC-'+g.folio+'-'+n+': recibió '+e.p+' pza(s) en buen estado'+(e.d?' y '+e.d+' dañada(s) no recibida(s)':'')+(e.o?' · '+e.o:''));upd.push({e:e,nx:nx});}
       const allP=g.ps.map(x=>{const u=upd.find(z=>z.e.x.id===x.id);return u?u.nx:x;});
       const totRec=sum(allP.map(x=>x.rec?x.rec.pzas:0)),totPed=sum(allP.map(x=>x.pzas));
-      const rd={id:'r'+g.folio+'-'+n,kind:'recepcion',folio:g.folio,n:n,fecha:fe,asigEmail:String(g.asigEmail||'').toLowerCase(),asigNom:g.asigNom,refs:g.refs,
+      const rd={id:'r'+g.folio+'-'+n,kind:'recepcion',folio:g.folio,n:n,fecha:fe,asigEmail:String(g.asigEmail||'').toLowerCase(),asigNom:g.asigNom,veEmails:(g.veEmails||[]).slice(),veNoms:(g.veNoms||[]).slice(),refs:g.refs,
         lineas:upd.map(u=>({reps:g.kids.filter(k=>k.partOrig===u.e.x.part).map(k=>k.folio+'/'+k.part),part:u.e.x.part,ref:u.e.x.ref||'',ancho:u.e.x.ancho,alto:u.e.x.alto,pedidas:u.e.x.pzas,antes:u.e.x.rec?u.e.x.rec.pzas:0,pzas:u.e.p,dan:u.e.d,obs:u.e.o,fotos:u.e.f})),
         saldo:allP.map(x=>({part:x.part,ped:x.pzas,acum:x.rec?x.rec.pzas:0})),totPed:totPed,totRec:totRec,estadoPed:totRec>=totPed?'completo':'incompleto',
         firma:firma,factura:((S.vidFotos&&S.vidFotos.__fact)||[]).slice(),firmaNom:nom,creatorId:myId,creatorNom:nom,t:Date.now()};
@@ -6533,6 +6528,7 @@ function vidPrevLinks(){
   S.vidPrev.forEach((p,i)=>{const c=$('vp-lk-'+i);if(c)c.innerHTML=!fo?'<span class="muted">—</span>':(!g?'<span class="muted">Folio no encontrado</span>':(pl[i]?'Repone partida <b>'+esc(pl[i])+'</b> de '+esc(fo):'<span class="pill t-warn">Partida adicional del pedido '+esc(fo)+'</span>'));});
   const h=$('vp-fh');if(h)h.textContent=!fo?'':(g?'Todo lo de este PDF quedará ligado al pedido '+fo+'; el residente y los avances se conservan.':'No existe un pedido con ese folio.');
   const sel=$('vp-res');if(g&&sel&&g.asigEmail)sel.value=g.asigEmail;
+  if(g&&g.veEmails)document.querySelectorAll('input[data-vve]').forEach(c=>{c.checked=g.veEmails.indexOf(c.value)>=0;});
 }
 function vidPreview(name){
   const ps=S.vidPrev,ex=id=>(S.vid||[]).some(x=>x.id===id&&!x.cancelada);
@@ -6544,16 +6540,35 @@ function vidPreview(name){
     const fo=root.querySelector('#vp-fo').value.replace(/\D/g,''),gO=fo?vidPeds(vidVis()).find(z=>z.folio===fo):null;
     if(fo&&!gO)return 'No existe un pedido con el folio original '+fo+'. Verifique el folio o déjelo vacío.';
     if(fo&&S.vidPrev.some(p=>p.folio===fo))return 'El folio original no puede ser el mismo folio de este PDF.';
-    const plan=vidLinkPlan(S.vidPrev,fo);
+    const plan=vidLinkPlan(S.vidPrev,fo),ve0=vidVeRead(root,em);
     const nu=S.vidPrev.filter(p=>!ex('v'+p.folio+'-'+p.part));if(!nu.length)return 'Todas las partidas de este PDF ya estaban registradas.';
     const bad=nu.find(p=>!p.ancho||!p.alto||!(p.pzas>0));
-    let n=0;for(const p of nu){const i=S.vidPrev.indexOf(p);await vidSave(vidNewRec(p,{email:em,nom:nom,fo:fo,po:plan[i]||''}));n++;}
+    let n=0;for(const p of nu){const i=S.vidPrev.indexOf(p);await vidSave(vidNewRec(p,{email:em,nom:nom,fo:fo,po:plan[i]||'',ve:ve0.e,vn:ve0.n}));n++;}
     S.vidPrev=null;toast('Se guardaron '+n+' partida(s) y se asignaron a '+nom+'.');render();return true;}
    ,html:'<p class="muted" style="margin-top:0">Archivo: <b>'+esc(name||'')+'</b> · '+ps.length+' página(s) leída(s). Revise que los datos coincidan con el PDF.</p>'+
    '<div class="f"><label for="vp-fo">¿Es reposición o faltante de un pedido anterior? Folio original <span class="muted">· opcional</span></label><input id="vp-fo" list="vp-fol" data-vpfo="1" inputmode="numeric" autocomplete="off" placeholder="Folio del pedido original"><datalist id="vp-fol">'+vidPeds(vidVis()).map(g=>'<option value="'+esc(g.folio)+'">').join('')+'</datalist><div id="vp-fh" class="muted" style="font-size:13px;margin-top:3px"></div></div>'+
-   '<div class="f"><label for="vp-res">Residente que recibirá este vidrio <i>*</i></label><select id="vp-res">'+vidResOpts('')+'</select></div>'+
+   '<div class="f"><label for="vp-res">Quién recibe este vidrio <i>*</i> <span class="muted">· ej. Talleres o el residente</span></label><select id="vp-res">'+vidResOpts('')+'</select></div>'+vidVeChecks([])+
    '<div class="tw" style="max-height:48vh;overflow:auto"><table><thead><tr><th>Pedido / Partida</th><th>Referencia</th><th>Ancho × Alto</th><th class="num">Pzas</th><th>Tipo</th><th>Croquis</th><th>Se liga a</th><th></th></tr></thead><tbody>'+
    ps.map((p,i)=>'<tr><td class="mono"><b>'+esc(p.folio)+'</b> / '+esc(p.part)+'</td><td>'+esc(p.ref||'—')+'</td><td>'+esc(p.ancho)+' × '+esc(p.alto)+'</td><td class="num">'+esc(p.pzas)+'</td><td>'+esc(p.tipo||p.producto||'—')+'</td><td>'+(p.croquis?'<img src="'+p.croquis+'" alt="" style="height:46px;border:1px solid var(--line);border-radius:4px;background:#fff">':'<span class="muted">—</span>')+'</td><td id="vp-lk-'+i+'"><span class="muted">—</span></td><td>'+(ex('v'+p.folio+'-'+p.part)?'<span class="pill t-warn">Ya registrada</span>':'')+'</td></tr>').join('')+'</tbody></table></div>'});
+}
+
+function vidVeChecks(sel){
+  const us=asigUsers().filter(u=>u.perfil==='residente').sort((a,b)=>String(a.nombre||a.email).localeCompare(String(b.nombre||b.email),'es')),ss=(sel||[]).map(e=>String(e).toLowerCase());
+  return '<div class="f"><label>Quién también lo ve <span class="muted">· solo consulta, no recibe. Auditores, Dirección, Compras y Julio Estrada ya ven todos los pedidos.</span></label><div id="vid-ve" style="display:flex;flex-wrap:wrap;gap:6px 16px;max-height:150px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px 10px">'+
+    (us.length?us.map(u=>{const em=String(u.email).toLowerCase();return '<label style="display:flex;gap:6px;align-items:center;font-weight:400;width:auto;white-space:nowrap;margin:0"><input type="checkbox" style="width:auto;min-height:0;margin:0" data-vve="1" value="'+esc(em)+'" data-n="'+esc(u.nombre||u.email)+'"'+(ss.indexOf(em)>=0?' checked':'')+'>'+esc(u.nombre||u.email)+'</label>';}).join(''):'<span class="muted">No hay usuarios con perfil de residente.</span>')+'</div></div>';
+}
+function vidVeRead(root,exclude){const e=[],n=[],x=String(exclude||'').toLowerCase();root.querySelectorAll('input[data-vve]:checked').forEach(c=>{if(c.value!==x){e.push(c.value);n.push(c.dataset.n||c.value);}});return {e:e,n:n};}
+function vidQuienModal(g){
+  modal({title:'Pedido '+g.folio+' · quién recibe y quién ve',wide:true,ok:'Guardar',html:
+    '<p class="muted" style="margin-top:0">El cambio aplica a todas las partidas del pedido, a sus reposiciones y a sus recepciones ya firmadas. No se pierde ningún avance.</p>'+
+    '<div class="f"><label for="vq-res">Quién recibe <i>*</i> <span class="muted">· ej. Talleres</span></label><select id="vq-res">'+vidResOpts(g.asigEmail)+'</select></div>'+vidVeChecks(g.veEmails),
+    onOk:async root=>{
+      const s=root.querySelector('#vq-res'),em=s.value.toLowerCase(),nom=s.options[s.selectedIndex]?(s.options[s.selectedIndex].dataset.n||''):'';
+      if(!em)return 'Seleccione quién recibe.';
+      const ve=vidVeRead(root,em);
+      for(const x of g.ps.concat(g.kids)){const r=clone(x);r.asigEmail=em;r.asigNom=nom;r.veEmails=ve.e;r.veNoms=ve.n;vidH(r,'Quién recibe y quién ve: recibe '+nom+(ve.n.length?' · ven '+ve.n.join(', '):''));await vidSave(r);}
+      for(const x of g.recs){const r=clone(x),e2=ve.e.slice(),n2=ve.n.slice();if(em!==String(r.asigEmail||'').toLowerCase()&&e2.indexOf(em)<0){e2.push(em);n2.push(nom);}r.veEmails=e2;r.veNoms=n2;await vidSave(r);}
+      toast('Listo: recibe '+nom+(ve.n.length?' y ven '+ve.n.length+' persona(s) más.':'.'));render();return true;}});
 }
 function vidFormModal(x){
   const nuevo=!x;x=x||{folio:'',part:'',ref:'',producto:'',ancho:'',alto:'',pzas:1,lista:[],tipo:'',croquis:'',asigEmail:''};
@@ -6566,7 +6581,7 @@ function vidFormModal(x){
    '<div class="f"><label for="vf-pr">Producto</label><input id="vf-pr" value="'+esc(x.producto)+'" autocomplete="off"></div><div class="f"><label for="vf-ti">Tipo (ej. INSULADO)</label><input id="vf-ti" value="'+esc(x.tipo)+'" autocomplete="off"></div></div>'+
    '<div class="f"><label for="vf-li">Lista de piezas <span class="muted">· una línea por renglón</span></label><textarea id="vf-li" rows="6">'+esc((x.lista||[]).join('\n'))+'</textarea></div>'+
    '<div class="grid"><div class="f"><label for="vf-fo2">Folio original <span class="muted">· solo si es reposición o faltante de otro pedido</span></label><input id="vf-fo2" value="'+esc(x.folioOrig||'')+'" inputmode="numeric" autocomplete="off"></div><div class="f"><label for="vf-po">Partida original que repone <span class="muted">· opcional</span></label><input id="vf-po" value="'+esc(x.partOrig||'')+'" placeholder="002" autocomplete="off"></div></div>'+
-   '<div class="f"><label for="vf-res">Residente que recibirá <i>*</i></label><select id="vf-res">'+vidResOpts(x.asigEmail)+'</select></div>'+
+   '<div class="f"><label for="vf-res">Quién recibe <i>*</i></label><select id="vf-res">'+vidResOpts(x.asigEmail)+'</select></div>'+vidVeChecks(x.veEmails)+
    '<div class="f"><label>Croquis <span class="muted">· imagen JPG o PNG, opcional</span></label><input id="vf-img" type="file" accept="image/*" data-vidimg="1"><div id="vf-prev" style="margin-top:6px">'+(x.croquis?'<img src="'+x.croquis+'" alt="" style="max-height:120px;border:1px solid var(--line);border-radius:6px;background:#fff">':'')+'</div></div>',
    onOk:async root=>{
     const g=i=>root.querySelector('#'+i).value.trim(),fo=g('vf-fo').replace(/\D/g,''),pa=String(g('vf-pa').replace(/\D/g,'')||'').padStart(3,'0'),an=g('vf-an'),al=g('vf-al'),pz=Number(g('vf-pz'));
@@ -6576,8 +6591,8 @@ function vidFormModal(x){
     if(!fo)return 'Escriba el folio del pedido.';if(!g('vf-pa'))return 'Escriba el número de partida.';if(!an||!al)return 'Escriba el ancho y el alto.';if(!(pz>0))return 'Las piezas deben ser mayores a cero.';if(!em)return 'Seleccione al residente.';
     const lista=root.querySelector('#vf-li').value.split('\n').map(t=>t.trim()).filter(Boolean);
     if(nuevo){const id='v'+fo+'-'+pa;if((S.vid||[]).some(z=>z.id===id&&!z.cancelada))return 'La partida '+fo+'/'+pa+' ya está registrada.';
-      const r=vidNewRec({folio:fo,part:pa,ref:g('vf-ref'),producto:g('vf-pr'),ancho:an,alto:al,pzas:pz,lista:lista,tipo:g('vf-ti'),croquis:S.vidTmpCroq||''},{email:em,nom:nom,fo:fo2,po:po2});await vidSave(r);}
-    else{const r=clone(x);Object.assign(r,{folioOrig:fo2,partOrig:po2,ref:g('vf-ref'),producto:g('vf-pr'),ancho:an,alto:al,pzas:pz,lista:lista,tipo:g('vf-ti'),croquis:S.vidTmpCroq||r.croquis||'',asigEmail:em.toLowerCase(),asigNom:nom});
+      const r=vidNewRec({folio:fo,part:pa,ref:g('vf-ref'),producto:g('vf-pr'),ancho:an,alto:al,pzas:pz,lista:lista,tipo:g('vf-ti'),croquis:S.vidTmpCroq||''},{email:em,nom:nom,fo:fo2,po:po2,ve:vidVeRead(root,em).e,vn:vidVeRead(root,em).n});await vidSave(r);}
+    else{const r=clone(x);Object.assign(r,{folioOrig:fo2,partOrig:po2,ref:g('vf-ref'),producto:g('vf-pr'),ancho:an,alto:al,pzas:pz,lista:lista,tipo:g('vf-ti'),croquis:S.vidTmpCroq||r.croquis||'',asigEmail:em.toLowerCase(),asigNom:nom,veEmails:vidVeRead(root,em).e,veNoms:vidVeRead(root,em).n});
       if(r.rec)r.estado=vidEstado(r,r.rec.pzas,r.rec.dan);vidH(r,'Partida editada por Compras');await vidSave(r);}
     render();return true;}});
 }
@@ -6648,7 +6663,8 @@ Object.assign(A,{
   async vidrpdf(){try{if(!vidVis().length)return toast('No hay información para descargar.');await crSave('recepcion-vidrio-reporte-'+todayISO()+'.pdf',vidRepPdf().output('blob'));}catch(e){toast('No se pudo descargar: '+((e&&e.message)||e));}},
   async vidrxls(){try{if(!vidVis().length)return toast('No hay información para descargar.');await crSave('recepcion-vidrio-reporte-'+todayISO()+'.xlsx',new Blob([vidRepXlsx()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));}catch(e){toast('No se pudo descargar: '+((e&&e.message)||e));}},
   vidped(el){const g=vidPeds(vidVis()).find(z=>z.folio===el.dataset.folio);if(g)vidPedModal(g);},
-  vidrecped(el){const g=vidPeds(vidVis()).find(z=>z.folio===el.dataset.folio);if(g&&S.role==='residente')vidRecModal(g);},
+  vidquien(el){const g=vidPeds(vidVis()).find(z=>z.folio===el.dataset.folio);if(g&&vidCompras()){closeModal();setTimeout(()=>vidQuienModal(g),0);}},
+  vidrecped(el){const g=vidPeds(vidVis()).find(z=>z.folio===el.dataset.folio);if(g&&vidPuedeRec(g))vidRecModal(g);},
   vidfx(el){const a=(S.vidFotos||{})[el.dataset.part];if(a){a.splice(Number(el.dataset.i),1);vidFotoPrev(el.dataset.part);}},
   vidsigclr(){const c=$('vid-sig');if(c){c.getContext('2d').clearRect(0,0,c.width,c.height);S.vidSig=false;}},
   async vidpdfv(el){const r=(S.vid||[]).find(z=>z.id===el.dataset.id);if(!r)return;try{await pvShow('Recepción REC-'+r.folio+'-'+r.n,vidRecPdf(r).output('arraybuffer'));}catch(e){toast('No se pudo generar el PDF: '+((e&&e.message)||e));}},
