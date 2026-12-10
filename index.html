@@ -479,22 +479,75 @@ function rows(snap){
   const out=[];if(snap&&snap.forEach)snap.forEach(d=>out.push(val(d)));return out;
 }
 function sortReqs(){S.reqs.sort((a,b)=>(b.creado||0)-(a.creado||0));}
-async function save(r){
+
+/* ── Sincronización segura de requisiciones ──
+   1) adoptReqs: al llegar datos nuevos del servidor se actualizan EN SITIO los objetos que ya existen (requisición y partida),
+      para que una ventana abierta (p. ej. «Generar OC») no trabaje sobre una copia vieja y pierda lo capturado.
+   2) mergeReq: antes de guardar se lee la versión vigente del servidor y solo se aplican los campos que ESTA persona cambió,
+      para no borrar lo que otro usuario guardó mientras tanto (p. ej. una OC). */
+function clearAssign(o,n){Object.keys(o).forEach(k=>{if(!(k in n))delete o[k];});Object.keys(n).forEach(k=>{o[k]=n[k];});return o;}
+function adoptReqs(nw){
+  const old=new Map((S.reqs||[]).map(r=>[r.id,r]));
+  return nw.map(n=>{const o=old.get(n.id);if(!o)return n;
+    const ol=new Map(L(o).map(l=>[l.id,l]));
+    if(Array.isArray(n.lineas))n.lineas=n.lineas.map(nl=>{const x=ol.get(nl.id);return x?clearAssign(x,nl):nl;});
+    return clearAssign(o,n);});
+}
+const jsEq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+function logUnion(sv,mine,base){
+  const k=e=>[e&&e.t,e&&e.uid,e&&e.txt].join('|'),bs=new Set((base||[]).map(k)),out=(sv||[]).slice(),seen=new Set(out.map(k));
+  (mine||[]).forEach(e=>{if(!bs.has(k(e))&&!seen.has(k(e))){out.push(e);seen.add(k(e));}});
+  return out.sort((a,b)=>(a.t||0)-(b.t||0));
+}
+function mergeObj(b,m,s,logs,depth){
+  const o=Object.assign({},s);b=b||{};
+  Object.keys(m).forEach(k=>{
+    if(k==='lineas')return;
+    if(logs&&logs.indexOf(k)>=0){o[k]=logUnion(s[k],m[k],b[k]);return;}
+    if(jsEq(b[k],m[k]))return;
+    if(depth<2&&isObj(b[k])&&isObj(m[k])&&isObj(s[k]))o[k]=mergeObj(b[k],m[k],s[k],null,depth+1);else o[k]=m[k];
+  });
+  Object.keys(b).forEach(k=>{if(k!=='lineas'&&!(k in m))delete o[k];});
+  return o;
+}
+function mergeReq(base,mine,sv){
+  const o=mergeObj(base,mine,sv,['hist'],0);
+  const bl=new Map(L(base).map(l=>[l.id,l])),sl=new Map(L(sv).map(l=>[l.id,l])),ml=L(mine),out=[];
+  ml.forEach(l=>{const b=bl.get(l.id),s=sl.get(l.id);
+    if(!s){if(b&&jsEq(b,l))return;out.push(l);return;}
+    if(!b){out.push(l);return;}
+    out.push(mergeObj(b,l,s,['h'],0));});
+  L(sv).forEach(s=>{if(!ml.some(l=>l.id===s.id)&&!bl.has(s.id))out.push(s);});
+  o.lineas=out;o.upd=mine.upd;return o;
+}
+async function save(r,quiet){
   r.upd=Date.now();
-  const copy=clone(r);
-  try{const sk='r'+r.id;ndiffReq(SNAP[sk]?JSON.parse(SNAP[sk].j):null,copy);snapPut(sk,copy);}catch(e){}
+  let copy=clone(r),base=null;
+  try{const sk='r'+r.id;base=SNAP[sk]?JSON.parse(SNAP[sk].j):null;ndiffReq(base,copy);snapPut(sk,copy);}catch(e){}
   const i=S.reqs.findIndex(x=>x.id===r.id);
   if(i>=0)S.reqs[i]=copy;else S.reqs.push(copy);
   sortReqs();
   render();
   if(coll){
     const ref=coll.doc(r.id);let err=null;
+    if(base&&r.estado!=='elaboracion'&&typeof ref.get==='function'){
+      try{const sv=await ref.get();
+        if(sv&&sv.lineas){const mg=mergeReq(base,copy,sv);if(!jsEq(mg,copy)){copy=mg;const j=S.reqs.findIndex(x=>x.id===r.id);if(j>=0){clearAssign(S.reqs[j],clone(copy));S.reqs[j].lineas=clone(copy.lineas).map(nl=>{const ex=(S.reqs[j].lineas||[]).find(z=>z.id===nl.id);return ex?clearAssign(ex,nl):nl;});}try{snapPut('r'+r.id,copy);}catch(e){}render();}}
+      }catch(e){}
+    }
     try{await ref.set(copy);}catch(e1){
       err=e1;
       try{await ref.update(copy);err=null;}catch(e2){err=e2;}
     }
-    if(err){S.saveErr='No se pudo guardar en la base compartida: '+((err&&(err.message||err.code))||String(err));setTimeout(()=>toast(S.saveErr),50);}
+    if(err){
+      S.saveErr='No se pudo guardar en la base compartida: '+((err&&(err.message||err.code))||String(err));
+      try{if(typeof ref.get==='function'){const sv=await ref.get();if(sv){const j=S.reqs.findIndex(x=>x.id===r.id);const fresh=Object.assign({id:r.id},sv);if(j>=0)S.reqs[j]=fresh;snapPut('r'+r.id,fresh);render();}}}catch(e3){}
+      if(!quiet)setTimeout(()=>toast(S.saveErr+'. El cambio NO quedó guardado: vuelva a intentarlo.'),50);
+      return false;
+    }
   }
+  return true;
 }
 function toast(t){modal({title:'Aviso',html:'<p style="margin:0">'+esc(t)+'</p>',ok:'Entendido',noCancel:true});}
 function hist(r,txt,tipo){(r.hist=r.hist||[]).push({t:Date.now(),uid:myId,rol:ROLES[S.role],txt:txt,tipo:tipo||'evento'});}
@@ -1430,7 +1483,7 @@ function startData(R){
   S.ready=false;
   const own=c=>{if(R!=='residente')return c;try{return c.where('creatorId','==',myId);}catch(e){return c;}};
   const t=setTimeout(()=>{S.ready=true;render();},10000);
-  if(coll)sub(own(coll),sn=>{clearTimeout(t);if(sn){S.reqs=rows(sn);sortReqs();snapAll('r',S.reqs);}S.ready=true;safeRender();});
+  if(coll)sub(own(coll),sn=>{clearTimeout(t);if(sn){S.reqs=adoptReqs(rows(sn));sortReqs();snapAll('r',S.reqs);}S.ready=true;safeRender();});
   if(auditColl)sub(auditColl,sn=>{if(sn)S.audit=rows(sn);const b=$('rc-audit');if(b)b.innerHTML=auditHtml();});
   if(provColl)sub(provColl,sn=>{if(sn){S.provs=rows(sn);sortProvs();}safeRender();});
   if(altasColl&&(R==='administracion'||R==='residente'||R==='direccion'||R==='sistemas'))sub(own(altasColl),sn=>{if(sn){S.altas=rows(sn).filter(a=>!a.oculta);S.altas.sort((a,b)=>(b.creado||0)-(a.creado||0));}safeRender();});
@@ -2681,7 +2734,7 @@ function pdfConcepto(rs){
   doc.setFontSize(9.5);doc.setFont('helvetica','bold');doc.text('Filtros utilizados:',14,y);doc.setFont('helvetica','normal');
   const ft=doc.splitTextToSize(pdfT(filtrosTxt()),W-60);doc.text(ft,45,y);y+=Math.max(6,ft.length*4.5)+2;
   doc.setFont('helvetica','bold');doc.text('Registros:',14,y);doc.setFont('helvetica','normal');doc.text(pdfT(t.n+' partida(s) en '+t.reqs+' requisición(es)'),32,y);y+=7;
-  const tb=(yy,head,body,cols,fs)=>{doc.autoTable({startY:yy,head:[head],body:body.map(r=>r.map(pdfT)),styles:{fontSize:fs||6.4,cellPadding:1.3,textColor:[20,35,43],overflow:'linebreak'},headStyles:{fillColor:[11,95,122],textColor:255},alternateRowStyles:{fillColor:[245,248,249]},columnStyles:cols||{},margin:{left:10,right:10,bottom:14}});return doc.lastAutoTable.finalY+6;};
+  const tb=(yy,head,body,cols,fs)=>{doc.autoTable({startY:yy,head:[head],body:body.map(r=>r.map(pdfW)),styles:{fontSize:fs||6.4,cellPadding:1.3,textColor:[20,35,43],overflow:'linebreak'},headStyles:{fillColor:[11,95,122],textColor:255},alternateRowStyles:{fillColor:[245,248,249]},columnStyles:cols||{},margin:{left:10,right:10,bottom:14}});return doc.lastAutoTable.finalY+6;};
   const d=x=>x?fdate(x):'-';
   y=tb(y,['Folio','F. solicitud','Obra','Solicitó','Depto.','Concepto','Unid.','Cant. sol.','Cant. aut.','P. unitario','Importe','Proveedor','F. aut.','Autorizó','Estatus','F. compra','F. entrega','F. recep.','F. pago'],
     rs.map(x=>[x.folio,d(x.fSol),x.obra,(x.solicitante||'')+(x.usuario&&x.usuario!=='Usuario'?'\n('+x.usuario+')':''),x.dest,(x.clave?x.clave+' - ':'')+x.concepto+(x.acabado||x.medida?'\nAcabado: '+(x.acabado||'—')+(x.medida?' · Medida: '+x.medida:''):'')+(x.desc?'\n'+x.desc:'')+(x.alertas?'\n! '+x.alertas:'')+(x.notas?'\nNotas: '+x.notas:'')+(x.notasReq?'\nNotas de la requisición: '+x.notasReq:'')+(x.seguim?'\nSeguimiento: '+x.seguim:''),x.unidad||'-',String(x.cantSol),String(x.cantAut),money(x.pu),money(x.importe),x.prov||'-',d(x.fAut),x.resp||'-',x.estatus,d(x.fCompra),d(x.fEntrega),d(x.fRecep),d(x.fPago)]),
@@ -2768,6 +2821,8 @@ function pdfInfo(doc,y,pairs){
   pairs.forEach((p,i)=>{const x=14+(i%2)*colW,yy=y+Math.floor(i/2)*6;doc.setFont('helvetica','bold');const k=pdfT(p[0]+': ');doc.text(k,x,yy);const lw=doc.getTextWidth(k);doc.setFont('helvetica','normal');doc.text(pdfT(p[1]),x+lw,yy,{maxWidth:colW-lw-4});});
   return y+Math.ceil(pairs.length/2)*6+4;
 }
+/* texto para tablas PDF: da puntos de corte a textos largos sin espacios (listas separadas por comas, claves largas) para que NUNCA se encimen ni compriman otras columnas */
+const pdfW=s=>pdfT(s).replace(/([,;])(?=[^\s])/g,'$1 ').replace(/[^\s]{15,}/g,t=>t.match(/.{1,13}/g).join(' '));
 function pdfTotals(doc,y,pairs){
   const W=doc.internal.pageSize.getWidth();doc.setFontSize(10);
   pairs.forEach((p,i)=>{doc.setFont('helvetica',i===pairs.length-1?'bold':'normal');doc.text(pdfT(p[0]+': '+p[1]),W-14,y+i*6,{align:'right'});});
@@ -2824,7 +2879,7 @@ function pdfBuild(tipo,keys){
   const J=window.jspdf&&window.jspdf.jsPDF;if(!J)throw new Error('No se cargó el generador de PDF. Revise su conexión y recargue la página.');
   const doc=new J({orientation:(tipo==='pag'||tipo==='par')?'landscape':'portrait',unit:'mm',format:'letter'});
   if(typeof doc.autoTable!=='function')throw new Error('No se cargó el generador de tablas del PDF. Recargue la página.');
-  const tbl=(y,head,body,cols)=>{doc.autoTable({startY:y,head:[head],body:body.map(r=>r.map(pdfT)),styles:{fontSize:8.5,cellPadding:2,textColor:[20,35,43],overflow:'linebreak'},headStyles:{fillColor:[11,95,122],textColor:255},alternateRowStyles:{fillColor:[245,248,249]},columnStyles:cols||{},margin:{left:14,right:14,bottom:16}});return doc.lastAutoTable.finalY+7;};
+  const tbl=(y,head,body,cols,fs)=>{doc.autoTable({startY:y,head:[head],body:body.map(r=>r.map(pdfW)),tableWidth:'auto',styles:{fontSize:fs||8,cellPadding:1.8,textColor:[20,35,43],overflow:'linebreak'},headStyles:{fillColor:[11,95,122],textColor:255},alternateRowStyles:{fillColor:[245,248,249]},columnStyles:cols||{},margin:{left:14,right:14,bottom:16}});return doc.lastAutoTable.finalY+7;};
   if(tipo==='req'){
     const rs=V().filter(r=>keys.has(r.id));
     rs.forEach((r,i)=>{
@@ -2840,7 +2895,7 @@ function pdfBuild(tipo,keys){
         const oc=l.auth==='autorizada'&&l.bodega?'Material en bodega':l.auth==='autorizada'?[(l.oc==='NA'?(l.adm?'':'Sin OC'):(l.oc?l.oc.folio:'Sin OC')),pagoTxt(l)].filter(Boolean).join(' / '):'';
         return [l.clave||'-',l.concepto+(acabTxt(l)?'\n'+acabTxt(l):'')+'\n'+(l.justificacion||'')+(l.auth==='rechazada'&&l.motivo?'\nRechazo: '+l.motivo:''),cant,money(l.pu),money(l.total),l.proveedor||'-',aut+(oc?'\n'+oc:'')];
       });
-      y=tbl(y,['Clave','Concepto y justificación','Cant.','P. unitario','Total','Proveedor','Estatus'],body,{0:{cellWidth:22},2:{halign:'right',cellWidth:20},3:{halign:'right',cellWidth:24},4:{halign:'right',cellWidth:26}});
+      y=tbl(y,['Clave','Concepto y justificación','Cant.','P. unitario','Total','Proveedor','Estatus'],body,{0:{cellWidth:20},1:{cellWidth:56},2:{halign:'right',cellWidth:18},3:{halign:'right',cellWidth:20},4:{halign:'right',cellWidth:22},5:{cellWidth:28},6:{cellWidth:24}});
       if(y>doc.internal.pageSize.getHeight()-30){doc.addPage();y=20;}
       pdfTotals(doc,y,[['Total solicitado',money(reqTotal(r))],['Autorizado',money(reqAut(r))],['Pagado',money(reqPag(r))]]);
     });
@@ -2851,7 +2906,7 @@ function pdfBuild(tipo,keys){
       let y=pdfHead(doc,'Orden de compra '+g.folio,'Entrega compromiso: '+fdate(g.fecha));
       y=pdfInfo(doc,y,[['Proveedor(es)',g.prov||'-'],['Partidas',String(g.items.length)],['Requisiciones',[...new Set(g.items.map(x=>x.r.folio))].join(', ')],['Obras',[...new Set(g.items.map(x=>x.r.obra||'Sin obra'))].join(', ')]]);
       const body=g.items.map(x=>[x.r.folio,x.l.clave||'-',x.l.concepto+(acabTxt(x.l)?'\n'+acabTxt(x.l):''),x.l.proveedor||'-',String(x.l.cant)+(x.l.unidad?' '+x.l.unidad:''),money(x.l.pu),money(x.l.total)]);
-      y=tbl(y,['Requisición','Clave','Concepto','Proveedor','Cant.','P. unitario','Importe'],body,{4:{halign:'right'},5:{halign:'right'},6:{halign:'right'}});
+      y=tbl(y,['Requisición','Clave','Concepto','Proveedor','Cant.','P. unitario','Importe'],body,{0:{cellWidth:24},1:{cellWidth:18},2:{cellWidth:54},3:{cellWidth:34},4:{halign:'right',cellWidth:18},5:{halign:'right',cellWidth:20},6:{halign:'right',cellWidth:20}});
       if(y>doc.internal.pageSize.getHeight()-25){doc.addPage();y=20;}
       pdfTotals(doc,y,[['Importe de la OC',money(g.total)]]);
       y+=12;
@@ -2876,7 +2931,7 @@ function pdfBuild(tipo,keys){
     const rows=[];V().forEach(r=>L(r).forEach(l=>{if(keys.has(r.id+'|'+l.id))rows.push({r:r,l:l});}));
     let y=pdfHead(doc,'Conceptos, proveedores y montos',rows.length+' partida(s) seleccionada(s)'+(S.rpQ?' · búsqueda: '+S.rpQ:''));
     const st=l=>l.auth==='autorizada'?'Autorizada'+(pagoTxt(l)?' / '+pagoTxt(l):''):l.auth==='rechazada'?'Rechazada':'Pendiente';
-    y=tbl(y,['Requisición','Obra','Clave','Concepto','Proveedor','Cant.','P. unitario','Monto','Estatus'],rows.map(x=>[x.r.folio,x.r.obra||'Sin obra',x.l.clave||'-',x.l.concepto+(acabTxt(x.l)?'\n'+acabTxt(x.l):''),x.l.proveedor||'Sin proveedor',String(x.l.cant)+(x.l.unidad?' '+x.l.unidad:''),money(x.l.pu),money(x.l.total),st(x.l)]),{5:{halign:'right'},6:{halign:'right'},7:{halign:'right'}});
+    y=tbl(y,['Requisición','Obra','Clave','Concepto','Proveedor','Cant.','P. unitario','Monto','Estatus'],rows.map(x=>[x.r.folio,x.r.obra||'Sin obra',x.l.clave||'-',x.l.concepto+(acabTxt(x.l)?'\n'+acabTxt(x.l):''),x.l.proveedor||'Sin proveedor',String(x.l.cant)+(x.l.unidad?' '+x.l.unidad:''),money(x.l.pu),money(x.l.total),st(x.l)]),{0:{cellWidth:28},1:{cellWidth:28},2:{cellWidth:20},3:{cellWidth:62},4:{cellWidth:36},5:{halign:'right',cellWidth:18},6:{halign:'right',cellWidth:20},7:{halign:'right',cellWidth:22},8:{cellWidth:17}},7.8);
     const prov={};rows.forEach(x=>{const k=x.l.proveedor||'Sin proveedor';const e=prov[k]=prov[k]||{n:0,t:0};e.n++;e.t+=Number(x.l.total)||0;});
     const pv=Object.keys(prov).sort((a,b)=>prov[b].t-prov[a].t).map(k=>[k,String(prov[k].n),money(prov[k].t)]);
     if(y>doc.internal.pageSize.getHeight()-50){doc.addPage();y=20;}
@@ -3001,7 +3056,7 @@ function afterDecision(r){if(r.estado==='direccion'&&L(r).some(l=>l.auth!=='pend
 function selectedPicks(fn){
   const out=[];S.sel.forEach(k=>{const p=k.split('|');const r=reqById(p[0]);if(!r)return;const l=L(r).find(x=>x.id===p[1]);if(l&&fn(l))out.push({r:r,l:l});});return out;
 }
-async function saveMany(picks){const ids=[...new Set(picks.map(x=>x.r.id))];for(const id of ids){await save(reqById(id));}}
+async function saveMany(picks,quiet){const ids=[...new Set(picks.map(x=>x.r.id))];let ok=true;for(const id of ids){const r=reqById(id);if(!r)continue;if(!(await save(r,quiet)))ok=false;}return ok;}
 
 const paqOk=(r,l)=>S.role==='compras'&&(r.estado==='direccion'||r.estado==='resuelta')&&elegCompras(l);
 function okAudit(r){return S.role==='auditor'&&r.estado==='auditoria';}
@@ -3357,11 +3412,17 @@ const A={
       if(!num)return 'Capture el folio real de la OC (el número que sigue a «OC-»).';
       if(!/^[A-Z0-9][A-Z0-9\-_\/.]*$/.test(num))return 'El folio solo puede llevar letras, números y los signos - _ / .';
       const folio='OC-'+num;
-      if(S.reqs.some(r=>L(r).some(l=>l.oc&&l.oc!=='NA'&&String(l.oc.folio||'').toUpperCase()===folio)))return 'Ya existe una OC con el folio '+folio+'. Capture un número distinto.';
+      const dupF=rs=>rs.some(r=>L(r).some(l=>l.oc&&l.oc!=='NA'&&String(l.oc.folio||'').toUpperCase()===folio));
+      if(dupF(S.reqs))return 'Ya existe una OC con el folio '+folio+'. Capture un número distinto.';
+      if(coll&&typeof coll.get==='function'){try{if(dupF(rows(await coll.get())))return 'Ya existe una OC con el folio '+folio+' (la generó otra persona). Capture un número distinto.';}catch(e){}}
+      const yaOc=picks.filter(x=>!elegCompras(x.l));if(yaOc.length)return 'Alguien más ya atendió '+yaOc.length+' de las partidas seleccionadas (ya tienen OC o cambiaron de estatus). Cierre esta ventana y vuelva a seleccionar.';
       picks.forEach(x=>{const ub=root.querySelector('#m-ubic').value.trim();x.l.oc={folio:folio,fecha:f,prov:provs.join(', '),creada:todayISO(),uid:myId,ubic:ub};lh(x.l,'Compra: OC '+folio+' generada; entrega compromiso '+fdate(f));});
       const rs=[...new Set(picks.map(x=>x.r))];
       rs.forEach(r=>{const mine=picks.filter(x=>x.r===r);hist(r,'generó '+folio+' con '+mine.length+' partida(s) y entrega compromiso el '+fdate(f));});
-      picks.forEach(x=>S.sel.delete(key(x.r,x.l)));await saveMany(picks);return true;}});
+      const okG=await saveMany(picks,true);
+      if(!okG)return 'No se pudo guardar la OC '+folio+' en la base compartida (revise su conexión). La OC NO quedó generada: vuelva a intentarlo.';
+      if(coll&&typeof coll.doc('x').get==='function'){try{for(const id of [...new Set(picks.map(x=>x.r.id))]){const sv=await coll.doc(id).get();const mias=picks.filter(x=>x.r.id===id);if(!sv||mias.some(x=>{const ln=(sv.lineas||[]).find(z=>z.id===x.l.id);return !(ln&&ln.oc&&ln.oc.folio===folio);}))return 'La OC '+folio+' no se confirmó en la base compartida. Verifique en «Por recibir» y, si no aparece, genérela de nuevo.';}}catch(e){}}
+      picks.forEach(x=>S.sel.delete(key(x.r,x.l)));render();return true;}});
   },
   noaplica(){
     const picks=selectedPicks(elegCompras);if(!picks.length)return;
@@ -4812,7 +4873,7 @@ function proyPdf(p){
   let y=pdfHead(doc,'Reporte del proyecto: '+p.nombre,'Cliente: '+(p.cliente||'-')+'  |  Ubicación: '+(p.ubicacion||'-'));
   const sec=t=>{if(y>H-40){doc.addPage();y=20;}doc.setTextColor(11,95,122);doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(pdfT(t),14,y);doc.setDrawColor(11,95,122);doc.line(14,y+1.5,202,y+1.5);doc.setTextColor(20,35,43);y+=8;};
   const info=pairs=>{if(y>H-30){doc.addPage();y=20;}y=pdfInfo(doc,y,pairs);};
-  const tbl=(head,body,cols)=>{doc.autoTable({startY:y,head:[head],body:body.map(r=>r.map(pdfT)),styles:{fontSize:8.5,cellPadding:2,textColor:[20,35,43],overflow:'linebreak'},headStyles:{fillColor:[11,95,122],textColor:255},alternateRowStyles:{fillColor:[245,248,249]},columnStyles:cols||{},margin:{left:14,right:14}});y=doc.lastAutoTable.finalY+6;};
+  const tbl=(head,body,cols)=>{doc.autoTable({startY:y,head:[head],body:body.map(r=>r.map(pdfW)),styles:{fontSize:8.5,cellPadding:2,textColor:[20,35,43],overflow:'linebreak'},headStyles:{fillColor:[11,95,122],textColor:255},alternateRowStyles:{fillColor:[245,248,249]},columnStyles:cols||{},margin:{left:14,right:14}});y=doc.lastAutoTable.finalY+6;};
   const vacio=t=>{doc.setFont('helvetica','italic');doc.setFontSize(9.5);doc.text(pdfT(t),14,y);doc.setFont('helvetica','normal');y+=8;};
   const R={halign:'right'};
   info([['Proyecto',p.nombre],['Cliente',p.cliente||'-'],['Ubicación',p.ubicacion||'-'],['Alta del proyecto',who(p.uid,p.creado)]]);

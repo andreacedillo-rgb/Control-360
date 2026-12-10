@@ -1,6 +1,16 @@
-CONTROL 360 · actualización 2026-12-09
+CONTROL 360 · actualización 2026-12-10
 =======================================
-CAMBIO NUEVO
+CAMBIOS NUEVOS (10/12)
+- OC: corregido el error por el que a veces la OC "no se registraba" (se perdia si la pantalla se refrescaba con la ventana abierta, o si otro usuario guardaba con una copia vieja).
+  Ahora: guardado seguro (aplica solo lo que usted cambio sobre la version vigente), confirma en Supabase antes de cerrar, folio unico contra Supabase, y se resincroniza al volver a la pestana / reconectar.
+  ARCHIVOS: index.html Y js/supabase-adapter.js (los DOS son necesarios). Sin migracion.
+- PDF de requisiciones (y OC / partidas / reportes): columnas con ancho fijo y textos largos que se parten; ya no se comprimen Proveedor / Estatus.
+
+CAMBIOS ANTERIORES (09/12)
+- Plan de obra: Julio Estrada tambien puede AUTORIZAR / DEVOLVER metas. REQUIERE correr supabase/migrations/017_plan_julio_autoriza.sql UNA VEZ (despues de 015 y 016). Es aditiva, no toca datos.
+- Plan de obra: el residente puede 'Adelantar actividad' (nuevo inicio/término anteriores) con justificacion obligatoria (puede ser a fechas pasadas, hasta 5 dias contando hoy, para reportar avance atrasado);
+  queda en historial/PDF de la meta y avisa a Direccion y Auditoria. Sin migracion: se guarda en la misma meta.
+
 - Nómina: campo "Viáticos del periodo ($)" por trabajador (solo monto). Lo captura el residente;
   Administración y Dirección ven la columna Viáticos y el total ya incluye viáticos.
   También aparece en el reporte de nómina por empleado.
@@ -13,6 +23,6 @@ INCLUYE (acumulado del 08/12)
 
 PASOS
 1. Respalde la tabla docs en Supabase.
-2. Si aún no corrió 015 y 016, córralas una sola vez en el mismo proyecto.
+2. Si aún no corrió 015 y 016, córralas una sola vez en el mismo proyecto. Despues corra la 017 (nueva, una sola vez).
 3. Suba SOLO index.html (conserve su config.js).
 4. Pruebe primero en la rama de GitHub -> vista previa de Vercel, y después en producción.

@@ -111,10 +111,16 @@
         var dead=false,t=null;
         var run=function(){fetchRows().then(function(r){if(!dead)ok(snap(r));}).catch(function(e){if(!dead&&err)err(e);});};
         run();
+        var seen=false;
+        var onVis=function(){if(!document.hidden)run();};
+        try{document.addEventListener('visibilitychange',onVis);window.addEventListener('online',run);}catch(e){}
         var ch=sb.channel('c360-'+n+'-'+Math.random().toString(36).slice(2))
           .on('postgres_changes',{event:'*',schema:'public',table:'docs',filter:'coll=eq.'+n},function(){clearTimeout(t);t=setTimeout(run,250);})
-          .subscribe();
-        return function(){dead=true;clearTimeout(t);sb.removeChannel(ch);};
+          .subscribe(function(st){
+            if(st==='SUBSCRIBED'){if(seen)run();seen=true;}
+            else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')run();
+          });
+        return function(){dead=true;clearTimeout(t);try{document.removeEventListener('visibilitychange',onVis);window.removeEventListener('online',run);}catch(e){}sb.removeChannel(ch);};
       },
       doc:function(id){
         id=String(id);
@@ -126,6 +132,11 @@
             if(u.data&&u.data.length)return;
             var i=await sb.from('docs').insert({coll:n,id:id,data:data});
             if(i.error)throw i.error;
+          },
+          get:async function(){
+            var g=await sb.from('docs').select('data').eq('coll',n).eq('id',id).maybeSingle();
+            if(g.error)throw g.error;
+            return g.data?g.data.data:null;
           },
           delete:async function(){
             var d=await sb.from('docs').delete().eq('coll',n).eq('id',id).select('id');
