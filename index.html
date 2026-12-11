@@ -6957,12 +6957,12 @@ async function planPdf(){
    // avance por proyecto
    const px=cx+cwid+12,pw=W-14-px,pr={};l.forEach(m=>{const k=m.proyecto||'Sin proyecto',x=planMet(m);(pr[k]=pr[k]||{c:0,e:0,a:0});pr[k].c+=x.cant;pr[k].e+=x.ejec;pr[k].a+=x.progAc;});
    doc.setTextColor(20,35,43);doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('Avance por proyecto',px,y-1);let py=y+4;
-   Object.keys(pr).sort().slice(0,6).forEach(k=>{const q=pr[k],p=q.c>0?Math.min(100,q.e/q.c*100):0,ea=q.c>0?Math.min(100,q.a/q.c*100):0,b=q.a>0?q.e/q.a*100:null,cf=S.planCfg||{},c=b==null||q.e<=0?[150,160,165]:b>=(+cf.verde||100)?[27,116,71]:b>=(+cf.amarillo||90)?[196,120,10]:[168,38,31];
+   const np=Object.keys(pr).length,stp=np>6?7.2:9,bh=np>6?2.8:3.4;Object.keys(pr).sort().forEach(k=>{const q=pr[k],p=q.c>0?Math.min(100,q.e/q.c*100):0,ea=q.c>0?Math.min(100,q.a/q.c*100):0,b=q.a>0?q.e/q.a*100:null,cf=S.planCfg||{},c=b==null||q.e<=0?[150,160,165]:b>=(+cf.verde||100)?[27,116,71]:b>=(+cf.amarillo||90)?[196,120,10]:[168,38,31];
      doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(20,35,43);doc.text(pdfT(k.length>38?k.slice(0,37)+'.':k),px,py);doc.text(Math.round(p)+' %',px+pw,py,{align:'right'});
-     doc.setFillColor(232,237,239);doc.roundedRect(px,py+1.5,pw,3.4,1.5,1.5,'F');if(p>0){doc.setFillColor(c[0],c[1],c[2]);doc.roundedRect(px,py+1.5,Math.max(2,pw*p/100),3.4,1.5,1.5,'F');}
-     if(ea>0){doc.setDrawColor(20,35,43);doc.setLineWidth(.5);doc.line(px+pw*ea/100,py+.8,px+pw*ea/100,py+5.6);doc.setLineWidth(.2);}py+=9;});
+     doc.setFillColor(232,237,239);doc.roundedRect(px,py+1.5,pw,bh,1.2,1.2,'F');if(p>0){doc.setFillColor(c[0],c[1],c[2]);doc.roundedRect(px,py+1.5,Math.max(2,pw*p/100),bh,1.2,1.2,'F');}
+     if(ea>0){doc.setDrawColor(20,35,43);doc.setLineWidth(.5);doc.line(px+pw*ea/100,py+.8,px+pw*ea/100,py+1.5+bh+.8);doc.setLineWidth(.2);}py+=stp;});
    doc.setFontSize(7);doc.setTextColor(91,108,116);doc.text('La linea negra marca lo programado a la fecha de corte.',px,Math.max(py,y+ch)+3);
-   y=base+20;}
+   y=Math.max(base+20,py+4);}
   const colr={verde:[27,116,71],amarillo:[196,120,10],rojo:[168,38,31],gris:[110,120,125]};
   const grupos={};l.forEach(m=>{const k=m.proyecto||'Sin proyecto';(grupos[k]=grupos[k]||[]).push(m);});
   Object.keys(grupos).sort((a,b)=>a.localeCompare(b,'es')).forEach(n=>{const g=grupos[n];
