@@ -764,7 +764,7 @@ function viewHtml(){
   if(R==='auditor'&&k==='revisar')return reqList(V().filter(r=>r.estado==='auditoria'),'Nada por auditar','Las requisiciones de los residentes dirigidas a Compras llegan primero aquí, y también las que levanta Compras. Usted valida conceptos, cantidades y justificación: las de residentes las libera a Compras y las de Compras las libera a Dirección.');
   if(R==='compras'&&k==='revisar')return reqList(V().filter(r=>r.estado==='compras'),'Nada por revisar','Las requisiciones nuevas de los residentes aparecen aquí.');
   if(R==='compras'&&k==='recibir')return lineTable(allLines(elegRecep),'No hay partidas por recibir','Aparecen aquí las partidas con OC generada que aún no tienen recepción registrada.');
-  if(R==='compras'&&k==='oc')return lineTable(allLines(elegCompras),'No hay partidas autorizadas esperando OC','Cuando Dirección autorice partidas, aparecerán aquí para generar la OC o marcar “No aplica OC”.')+naHtml();
+  if(R==='compras'&&k==='oc')return naTop()+lineTable(allLines(elegCompras),'No hay partidas autorizadas esperando OC','Cuando Dirección autorice partidas, aparecerán aquí para generar la OC o marcar “No aplica OC”.')+naHtml();
   if(R==='direccion'&&k==='autorizar')return reqList(V().filter(r=>(r.estado==='direccion'||r.estado==='resuelta')&&L(r).some(l=>l.auth==='pendiente')),'Nada por autorizar','Compras libera aquí las requisiciones revisadas.');
   if(R==='direccion'&&k==='resueltas')return resumenRes()+reqList(V().filter(r=>r.estado==='resuelta'&&!L(r).some(l=>l.auth==='pendiente')),'Aún no hay requisiciones resueltas','');
   if(k==='todas')return todasHtml();
@@ -836,13 +836,19 @@ function lineTable(items,eTitle,eMsg,readonly,cred){
   return h+(readonly?'':selBar());
 }
 const naConPago=l=>l.pago==='pagado'||l.pago==='credito'||!!(l.abonos&&l.abonos.length);
-const elegNAPag=l=>l.auth==='autorizada'&&!l.cancel&&!l.bodega&&(l.oc==='NA'||!l.oc)&&naConPago(l);
+const elegNA=l=>l.auth==='autorizada'&&!l.cancel&&!l.bodega&&((l.oc==='NA'&&(!l.adm||naConPago(l)))||(!l.oc&&naConPago(l)));
+function naTop(){const n=allLines(elegNA).filter(x=>naConPago(x.l)).length;return n?'<div class="row" style="margin:0 0 12px;gap:10px;align-items:center"><button class="btn primary" data-act="nasv">Generar OC-SV (PDF sin validez) de las partidas marcadas</button><span class="muted">Marque las casillas de «Partidas pagadas sin OC» (al final de esta página).</span></div>':'';}
 function naHtml(){
-  const its=allLines(elegNAPag);if(!its.length)return '';
-  return '<h2 class="sec" style="margin-top:22px">Partidas pagadas sin OC ('+its.length+')</h2><p class="muted" style="margin:0 0 8px">Si necesita un documento de orden de compra de una partida que ya se pagó, marque las partidas y genere una OC-SV (sin validez). Solo descarga el PDF: no crea una OC en el sistema.</p>'+
+  const its=allLines(elegNA);if(!its.length)return '';
+  const pag=its.filter(x=>naConPago(x.l)),sin=its.filter(x=>!naConPago(x.l));
+  let h='';
+  if(sin.length)h+='<h2 class="sec" style="margin-top:22px">Marcadas «No aplica OC» y aún sin pagar ('+sin.length+')</h2><p class="muted" style="margin:0 0 8px">Si necesita una OC real para alguna de estas partidas, quítele la marca: regresa a «Por generar OC» (arriba) y la genera normal.</p>'+
+   '<div class="tw"><table><thead><tr><th>Requisición</th><th>Obra</th><th>Clave</th><th>Concepto</th><th>Proveedor</th><th class="num">Total</th><th>Marcada</th><th></th></tr></thead><tbody>'+
+   sin.map(x=>'<tr><td class="mono"><a href="#" data-act="open" data-id="'+x.r.id+'">'+esc(x.r.folio)+'</a></td><td>'+esc(x.r.obra||'')+'</td><td class="mono">'+esc(x.l.clave)+'</td><td>'+esc(x.l.concepto)+'</td><td>'+esc(x.l.proveedor||'—')+'</td><td class="num">'+money(x.l.total)+'</td><td>'+esc(x.l.compraT?fdate(x.l.compraT):'—')+'</td><td><button class="btn sm primary" data-act="naquitar" data-id="'+x.r.id+'" data-l="'+x.l.id+'">Quitar marca para generar OC real</button></td></tr>').join('')+'</tbody></table></div>';
+  if(pag.length)h+='<h2 class="sec" style="margin-top:22px">Partidas pagadas sin OC ('+pag.length+')</h2><p class="muted" style="margin:0 0 8px">Estas ya tienen pago, por eso no se les puede generar una OC real. Si necesita el documento, marque las partidas y genere una OC-SV (sin validez): solo descarga el PDF, no crea una OC en el sistema.</p>'+
    '<div class="tw"><table><thead><tr><th></th><th>Requisición</th><th>Obra</th><th>Clave</th><th>Concepto</th><th>Proveedor</th><th class="num">Total</th><th>Pago</th></tr></thead><tbody>'+
-   its.map(x=>'<tr><td><input type="checkbox" class="na-sv" aria-label="Incluir '+esc(x.l.clave)+' en la OC-SV" data-r="'+esc(x.r.id)+'" data-l="'+esc(x.l.id)+'"></td><td class="mono"><a href="#" data-act="open" data-id="'+x.r.id+'">'+esc(x.r.folio)+'</a></td><td>'+esc(x.r.obra||'')+'</td><td class="mono">'+esc(x.l.clave)+'</td><td>'+esc(x.l.concepto)+'</td><td>'+esc(x.l.proveedor||'—')+'</td><td class="num">'+money(x.l.total)+'</td><td>'+esc(pagoTxt(x.l)||'Pagada')+'</td></tr>').join('')+'</tbody></table></div>'+
-   '<div class="row" style="margin-top:10px"><button class="btn primary" data-act="nasv">Generar OC-SV (PDF sin validez) de las partidas marcadas</button></div>';
+   pag.map(x=>'<tr><td><input type="checkbox" class="na-sv" aria-label="Incluir '+esc(x.l.clave)+' en la OC-SV" data-r="'+esc(x.r.id)+'" data-l="'+esc(x.l.id)+'"></td><td class="mono"><a href="#" data-act="open" data-id="'+x.r.id+'">'+esc(x.r.folio)+'</a></td><td>'+esc(x.r.obra||'')+'</td><td class="mono">'+esc(x.l.clave)+'</td><td>'+esc(x.l.concepto)+'</td><td>'+esc(x.l.proveedor||'—')+'</td><td class="num">'+money(x.l.total)+'</td><td>'+esc(pagoTxt(x.l)||'Pagada')+'</td></tr>').join('')+'</tbody></table></div>';
+  return h;
 }
 /* ===== OC-SV (Sin Validez): PDF de una partida ya pagada marcada «No aplica OC». NO crea OC ni modifica la requisición. ===== */
 function ocSvPdf(items,ubic,nota){
@@ -3488,6 +3494,16 @@ const A={
     picks.forEach(x=>S.sel.delete(key(x.r,x.l)));saveMany(picks);
   },
 
+  naquitar(el){
+    if(S.role!=='compras')return;
+    const r=reqById(el.dataset.id),l=r&&L(r).find(z=>z.id===el.dataset.l);if(!l||l.oc!=='NA')return;
+    if(naConPago(l)){toast('Esa partida ya tiene pago, abonos o crédito; no se puede generar una OC real. Use la OC-SV.');return;}
+    modal({title:'Quitar «No aplica OC»',ok:'Quitar y regresar a Por generar OC',html:'<p style="margin:0 0 8px">Partida <b>'+esc(l.clave||'')+' · '+esc(l.concepto||'')+'</b> de la requisición <b>'+esc(r.folio)+'</b>. Regresará a «Por generar OC» para que le genere su orden de compra real.</p><div class="f"><label for="na-m">Motivo <i>*</i></label><textarea id="na-m" maxlength="300"></textarea></div>',
+      onOk:async root=>{const mt=root.querySelector('#na-m').value.trim();if(mt.length<4)return 'Escriba el motivo.';
+        const r2x=reqById(el.dataset.id),l2=r2x&&L(r2x).find(z=>z.id===el.dataset.l);if(!l2||l2.oc!=='NA')return 'La partida ya cambió; actualice la pantalla.';if(naConPago(l2))return 'La partida ya tiene pago, abonos o crédito.';
+        l2.oc=null;delete l2.compraT;lh(l2,'Compras quitó «No aplica OC»: '+mt);hist(r2x,'quitó «No aplica OC» de la partida '+(l2.clave||l2.concepto||'')+': '+mt);
+        const ok=await save(r2x,true);if(!ok)return 'No se pudo guardar en la base compartida (revise su conexión). Vuelva a intentarlo.';return true;}});
+  },
   nasv(){
     if(S.role!=='compras')return;
     const ck=[...document.querySelectorAll('input.na-sv:checked')],items=[];
